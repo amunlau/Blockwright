@@ -140,6 +140,48 @@ def check_signals(spec, duration):
     return signals
 
 
+def check_handshake(rule, signals, duration):
+    """Check a declared synchronous ready/valid trace at its sampling edges."""
+    clock, valid, ready = (rule[k] for k in ("clock", "valid", "ready"))
+    need(clock in signals and signals[clock]["kind"] == "clock", "Handshake requires a sampling clock")
+    need(valid != ready and all(k in signals and signals[k]["kind"] == "digital" for k in (valid, ready)),
+         "Handshake needs distinct one-bit valid and ready signals")
+    fields = rule["payload"]
+    need(isinstance(fields, list) and fields and len(set(fields)) == len(fields)
+         and all(k in signals and k not in (valid, ready) and signals[k]["kind"] != "clock" for k in fields),
+         "Declare the data and sidebands held with valid")
+    reset = rule.get("syncReset")
+    if reset is not None:
+        need(isinstance(reset, dict) and reset.get("signal") in signals
+             and signals[reset["signal"]]["kind"] == "digital" and reset.get("active") in ("0", "1")
+             and reset["signal"] not in [valid, ready, *fields], "Invalid handshake syncReset")
+    edges = list(clock_edges(signals[clock], rule.get("edge", "rising"), duration))
+    need(edges, "No handshake sampling edge in the visible interval")
+    pending, accepted = None, []
+    for t in edges:
+        if reset:
+            level = at(signals[reset["signal"]], t, True)
+            need(level in ("0", "1"), f"Unknown handshake reset at {t}")
+            if level == reset["active"]:
+                pending = None
+                continue
+        v, r = (at(signals[k], t, True) for k in (valid, ready))
+        need(v in ("0", "1") and (v == "0" or r in ("0", "1")), f"Unknown handshake at {t}")
+        values = [at(signals[k], t, True) for k in fields]
+        # Binary and hexadecimal spellings of the same bus value compare equally.
+        values = [int(x, 0) if x.startswith(("0b", "0x")) else x for x in values]
+        if pending is not None:
+            need(v == "1" and pending == values, f"{valid}: stalled valid or payload changed at {t}")
+        if v == "1" and r == "1":
+            accepted.append(t)
+        pending = values if v == "1" and r == "0" else None
+    expected = rule.get("acceptedAt")
+    if expected is not None:
+        need(isinstance(expected, list) and all(number(t) for t in expected)
+             and [near_time(t, edges) for t in expected] == accepted,
+             f"{valid}: accepted edges are {accepted}, different from acceptedAt")
+
+
 def validate_model(spec):
     need(label(spec.get("title")) and label(spec.get("assumptions")) and label(spec.get("reading")),
          "Specify title, design assumptions and reading notes")
@@ -170,6 +212,8 @@ def validate_model(spec):
         rows=p.get("rows")
         need(isinstance(rows,list) and rows and len(set(rows))==len(rows) and all(k in sigs for k in rows),
              "Panel refers to duplicate or unknown signals")
+        for handshake in p.get("handshakes", []):
+            check_handshake(handshake, sigs, duration)
         for mark in p.get("marks",[]):
             need(number(mark["t"]) and 0<=mark["t"]<=duration and label(mark["label"]),
                  f"Invalid marker {mark}")
@@ -337,14 +381,14 @@ def make_scene(spec,sigs):
     return objects,y
 
 
-def svg_bytes(spec,objects,height):
-    root=ET.Element("svg",xmlns="http://www.w3.org/2000/svg",width=str(WIDTH),height=str(height),
-                    viewBox=f"0 0 {WIDTH} {height}")
+def svg_bytes(spec,objects,height,*,width=WIDTH):
+    root=ET.Element("svg",xmlns="http://www.w3.org/2000/svg",width=str(width),height=str(height),
+                    viewBox=f"0 0 {width} {height}")
     ET.SubElement(root,"title").text=spec["title"]
     ET.SubElement(root,"desc").text=spec.get("reading",spec["assumptions"])
     def add(tag,**attrs):
         return ET.SubElement(root,tag,{k:str(v) for k,v in attrs.items()})
-    add("rect",x=0,y=0,width=WIDTH,height=height,fill=PAPER)
+    add("rect",x=0,y=0,width=width,height=height,fill=PAPER)
     for kind,key,data in objects:
         ident={"data-object":key}
         if kind=="text":
@@ -364,7 +408,7 @@ def svg_bytes(spec,objects,height):
     return ET.tostring(root,encoding="utf-8",xml_declaration=True)
 
 
-def pptx_bytes(spec,objects,height):
+def pptx_bytes(spec,objects,height,*,width=WIDTH):
     from pptx import Presentation
     from pptx.dml.color import RGBColor
     from pptx.enum.shapes import MSO_CONNECTOR,MSO_SHAPE
@@ -372,8 +416,8 @@ def pptx_bytes(spec,objects,height):
     from pptx.util import Inches,Pt
 
     deck=Presentation()
-    scale=min(Inches(13.33)/WIDTH, Inches(54)/height)
-    deck.slide_width=round(scale*WIDTH)
+    scale=min(Inches(13.33)/width, Inches(54)/height)
+    deck.slide_width=round(scale*width)
     deck.slide_height=round(scale*height)
     deck.core_properties.title=spec["title"]
     slide=deck.slides.add_slide(deck.slide_layouts[6])

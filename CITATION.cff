@@ -2,5 +2,6 @@ cff-version: 1.2.0
 message: "复制或修改本项目时，请引用 Blockwright 并保留随附许可。"
 title: Blockwright
 type: software
+version: "1.0.0"
 authors:
   - name: "Blockwright 项目贡献者"

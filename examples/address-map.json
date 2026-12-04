@@ -1,0 +1,14 @@
+{
+  "title": "采集控制器的字节地址解码",
+  "kind": "address-map",
+  "addressBits": 32,
+  "window": ["0x40000000", "0x40003FFF"],
+  "assumptions": "教学设计。CPU 按字节寻址，本页展开一个 16 KiB 从设备窗口；未映射地址由本设计的缺省从设备返回错误。",
+  "regions": [
+    {"id":"config","label":"控制寄存器","base":"0x40000000","size":256,"access":"RW","target":"控制/状态寄存器组 · 设置启动位与采样长度","colorRole":"control"},
+    {"id":"irq","label":"中断状态","base":"0x40000100","size":256,"access":"R/W1C","target":"事件锁存器 · 读状态，写 1 清相应位","colorRole":"status"},
+    {"id":"fifo","label":"接收窗口","base":"0x40001000","size":4096,"access":"RO","target":"采集 FIFO 数据窗口 · 成功读取时弹出一项","colorRole":"storage"},
+    {"id":"ram","label":"采样 RAM","base":"0x40002000","size":8192,"access":"RW","target":"片上缓冲 · 地址偏移选择数据项","colorRole":"data"}
+  ],
+  "reading": "0x400000FF 仍在控制区，下一字节切到中断区；0x40000200 落在空档。FIFO 窗口读取有副作用，RAM 读取保留原值。"
+}

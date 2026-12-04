@@ -26,6 +26,12 @@ SVG、PowerPoint 和 Visio 采用同一套论文彩色样式。时钟、控制�
 
 **来源与说明。** `assumptions` 显示在图面，`reading` 写入 PowerPoint 讲者备注和 SVG 描述。随包 FIFO 例给出相同刺激下的寄存输出和 FWFT 两种教学契约；帧格式是自定义的 64 位帧头。换为实测输入时，注明测试平台、复位方式、时钟单位和波形出处，再明确哪些标记是解释性补注。
 
+## 同步 ready/valid 接口的跨周期复核
+
+在一个 `timing` 面板中可加 `"handshakes": [{"clock":"clk","valid":"wvalid","ready":"wready","payload":["data","strb"],"acceptedAt":[1.5,6.5]}]`。每条规则按指定时钟沿前的电平采样；默认上升沿，也可设 `edge: "falling"`。上个沿有效且受阻时，下个沿仍应保持 valid 和被列出的数据、旁带，直到接受或指定的同步复位。可选 `syncReset: {"signal":"rst","active":"1"}` 表示该沿取消在途保持义务并忽略握手。若需核实复位后 valid 的值，再填写面板的 `reset.after`。
+
+可选的 `acceptedAt` 是该通道在整个展示区间内应接受的全部内部采样沿；缺列或多列一拍都会报错。示例见[AXI4-Lite 写的三条通道](../examples/axi-write-order.json)。波形边界处缺少完整采样上下文，检查仅覆盖区间内部的时钟沿；采样点之间的毛刺、未知载荷的真实电平以及不同通道间的顺序另行核实。
+
 ## 多行变长包与校验覆盖范围
 
 ```bash

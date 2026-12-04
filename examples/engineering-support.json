@@ -1,0 +1,1064 @@
+{
+  "title": "配置链、验证环境和实现流程",
+  "evidence": {
+    "*": {
+      "status": "design",
+      "note": "三个独立教学视图，各自的接口和策略见页内说明。"
+    }
+  },
+  "nodes": [
+    {
+      "id": "configuration_probe",
+      "label": "下载器\n主机 TDI 驱动",
+      "colorRole": "interface",
+      "ports": [
+        {
+          "id": "tdi",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "id": "configuration_fpga",
+      "label": "FPGA TAP\n指令 / 数据扫描",
+      "colorRole": "control",
+      "ports": [
+        {
+          "id": "tdi",
+          "direction": "in"
+        },
+        {
+          "id": "tdo",
+          "direction": "out"
+        },
+        {
+          "id": "control",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "id": "configuration_bridge",
+      "label": "板载桥 TAP\n可选 BYPASS",
+      "colorRole": "interface",
+      "ports": [
+        {
+          "id": "tdi",
+          "direction": "in"
+        },
+        {
+          "id": "tdo",
+          "direction": "out"
+        },
+        {
+          "id": "control",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "id": "configuration_return",
+      "label": "下载器\nTDO 采样",
+      "colorRole": "status",
+      "ports": [
+        {
+          "id": "tdo",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "id": "configuration_timing",
+      "label": "下载器控制引脚\nTCK / TMS",
+      "colorRole": "clock",
+      "ports": [
+        {
+          "id": "control",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "id": "testbench_seq",
+      "label": "场景序列\n含停顿与复位",
+      "colorRole": "control",
+      "ports": [
+        {
+          "id": "item",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "id": "testbench_drive",
+      "label": "驱动器\n保持未接受载荷",
+      "colorRole": "data",
+      "ports": [
+        {
+          "id": "item",
+          "direction": "in"
+        },
+        {
+          "id": "bus",
+          "direction": "out"
+        },
+        {
+          "id": "ready",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "id": "testbench_dut",
+      "label": "DUT\n被测处理链",
+      "colorRole": "compute",
+      "ports": [
+        {
+          "id": "rx",
+          "direction": "in"
+        },
+        {
+          "id": "tx_tap",
+          "direction": "out"
+        },
+        {
+          "id": "input_ready",
+          "direction": "out"
+        },
+        {
+          "id": "output_ready",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "id": "testbench_obsi",
+      "label": "输入监视器\n记录已接受项",
+      "colorRole": "interface",
+      "ports": [
+        {
+          "id": "sample",
+          "direction": "in"
+        },
+        {
+          "id": "item",
+          "direction": "out"
+        },
+        {
+          "id": "ready",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "id": "testbench_ref",
+      "label": "参考模型\n期望队列",
+      "colorRole": "storage",
+      "ports": [
+        {
+          "id": "item",
+          "direction": "in"
+        },
+        {
+          "id": "predicted",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "id": "testbench_obso",
+      "label": "输出监视器\n记录已交付项",
+      "colorRole": "interface",
+      "ports": [
+        {
+          "id": "sample",
+          "direction": "in"
+        },
+        {
+          "id": "observed",
+          "direction": "out"
+        },
+        {
+          "id": "ready",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "id": "testbench_score",
+      "label": "计分板\n比数据与顺序",
+      "colorRole": "decision",
+      "ports": [
+        {
+          "id": "predicted",
+          "direction": "in"
+        },
+        {
+          "id": "observed",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "id": "design-flow_src",
+      "label": "RTL 与时序约束\n指定目标器件",
+      "colorRole": "interface",
+      "ports": [
+        {
+          "id": "inputs",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "id": "design-flow_syn",
+      "label": "综合\n展开设计层次",
+      "colorRole": "compute",
+      "ports": [
+        {
+          "id": "inputs",
+          "direction": "in"
+        },
+        {
+          "id": "net",
+          "direction": "out"
+        },
+        {
+          "id": "revision",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "id": "design-flow_impl",
+      "label": "布局与布线\n生成实现结果",
+      "colorRole": "compute",
+      "ports": [
+        {
+          "id": "net",
+          "direction": "in"
+        },
+        {
+          "id": "paths",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "id": "design-flow_sta",
+      "label": "目标路径\n满足时序？",
+      "colorRole": "decision",
+      "ports": [
+        {
+          "id": "report",
+          "direction": "in"
+        },
+        {
+          "id": "pass",
+          "direction": "out"
+        },
+        {
+          "id": "fail",
+          "direction": "out"
+        }
+      ],
+      "symbol": "decision"
+    },
+    {
+      "id": "design-flow_edit",
+      "label": "核对例外与关键路径\n调整 RTL 或约束",
+      "colorRole": "control",
+      "ports": [
+        {
+          "id": "path",
+          "direction": "in"
+        },
+        {
+          "id": "update",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "id": "design-flow_image",
+      "label": "生成配置映像\n保留实现版本",
+      "colorRole": "storage",
+      "ports": [
+        {
+          "id": "enable",
+          "direction": "in"
+        },
+        {
+          "id": "bit",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "id": "design-flow_board",
+      "label": "下载与板上自检\n核对观察结果",
+      "colorRole": "status",
+      "ports": [
+        {
+          "id": "bit",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "id": "testbench_sink",
+      "label": "接收端驱动器\n制造下游停顿",
+      "colorRole": "control",
+      "ports": [
+        {
+          "id": "ready",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "id": "configuration_instruction",
+      "label": "指令移位 · Shift-IR\n沿串链选定 FPGA 指令\n后级桥装入 BYPASS",
+      "colorRole": "control",
+      "purpose": "annotation",
+      "ports": []
+    },
+    {
+      "id": "configuration_shift",
+      "label": "数据移位 · Shift-DR\nTDI 进入前级寄存器\n桥的旁路寄存器增加一位",
+      "colorRole": "data",
+      "purpose": "annotation",
+      "ports": []
+    },
+    {
+      "id": "configuration_status",
+      "label": "配置结果核对\n按芯片规格读状态或 DONE\nTDO 有活动仅说明扫描链在移位",
+      "colorRole": "status",
+      "purpose": "annotation",
+      "ports": []
+    }
+  ],
+  "edges": [
+    {
+      "id": "configuration_scan_in",
+      "source": "configuration_probe.tdi",
+      "target": "configuration_fpga.tdi",
+      "label": "TDI",
+      "kind": "data"
+    },
+    {
+      "id": "configuration_scan_chain",
+      "source": "configuration_fpga.tdo",
+      "target": "configuration_bridge.tdi",
+      "label": "TDO → TDI",
+      "kind": "data"
+    },
+    {
+      "id": "configuration_sample",
+      "source": "configuration_bridge.tdo",
+      "target": "configuration_return.tdo",
+      "label": "TDO",
+      "kind": "data"
+    },
+    {
+      "id": "configuration_tap_a",
+      "source": "configuration_timing.control",
+      "target": "configuration_fpga.control",
+      "label": "TCK / TMS",
+      "kind": "control"
+    },
+    {
+      "id": "configuration_tap_b",
+      "source": "configuration_timing.control",
+      "target": "configuration_bridge.control",
+      "label": "TCK / TMS",
+      "kind": "control"
+    },
+    {
+      "id": "testbench_stim",
+      "source": "testbench_seq.item",
+      "target": "testbench_drive.item",
+      "label": "激励项",
+      "kind": "control"
+    },
+    {
+      "id": "testbench_apply",
+      "source": "testbench_drive.bus",
+      "target": "testbench_dut.rx",
+      "label": "valid + data",
+      "kind": "data"
+    },
+    {
+      "id": "testbench_observe_in",
+      "source": "testbench_drive.bus",
+      "target": "testbench_obsi.sample",
+      "label": "valid + data",
+      "kind": "data"
+    },
+    {
+      "id": "testbench_predict",
+      "source": "testbench_obsi.item",
+      "target": "testbench_ref.item",
+      "label": "已接受项",
+      "kind": "data"
+    },
+    {
+      "id": "testbench_observe_out",
+      "source": "testbench_dut.tx_tap",
+      "target": "testbench_obso.sample",
+      "label": "valid + data",
+      "kind": "data"
+    },
+    {
+      "id": "testbench_expect",
+      "source": "testbench_ref.predicted",
+      "target": "testbench_score.predicted",
+      "label": "期望值",
+      "kind": "data"
+    },
+    {
+      "id": "testbench_actual",
+      "source": "testbench_obso.observed",
+      "target": "testbench_score.observed",
+      "label": "实际值",
+      "kind": "data"
+    },
+    {
+      "id": "design-flow_rtl",
+      "source": "design-flow_src.inputs",
+      "target": "design-flow_syn.inputs",
+      "label": "源文件",
+      "kind": "data"
+    },
+    {
+      "id": "design-flow_net",
+      "source": "design-flow_syn.net",
+      "target": "design-flow_impl.net",
+      "label": "综合网表",
+      "kind": "data"
+    },
+    {
+      "id": "design-flow_paths",
+      "source": "design-flow_impl.paths",
+      "target": "design-flow_sta.report",
+      "label": "时序报告",
+      "kind": "data"
+    },
+    {
+      "id": "design-flow_pass",
+      "source": "design-flow_sta.pass",
+      "target": "design-flow_image.enable",
+      "label": "是",
+      "kind": "control"
+    },
+    {
+      "id": "design-flow_fail",
+      "source": "design-flow_sta.fail",
+      "target": "design-flow_edit.path",
+      "label": "否",
+      "kind": "feedback"
+    },
+    {
+      "id": "design-flow_rerun",
+      "source": "design-flow_edit.update",
+      "target": "design-flow_syn.revision",
+      "label": "复跑综合",
+      "kind": "feedback"
+    },
+    {
+      "id": "design-flow_load",
+      "source": "design-flow_image.bit",
+      "target": "design-flow_board.bit",
+      "label": "映像",
+      "kind": "data"
+    },
+    {
+      "id": "testbench_inready",
+      "source": "testbench_dut.input_ready",
+      "target": "testbench_drive.ready",
+      "kind": "control",
+      "label": "i_ready"
+    },
+    {
+      "id": "testbench_seein",
+      "source": "testbench_dut.input_ready",
+      "target": "testbench_obsi.ready",
+      "kind": "control",
+      "label": "i_ready"
+    },
+    {
+      "id": "testbench_outready",
+      "source": "testbench_sink.ready",
+      "target": "testbench_dut.output_ready",
+      "kind": "control",
+      "label": "o_ready"
+    },
+    {
+      "id": "testbench_seeout",
+      "source": "testbench_sink.ready",
+      "target": "testbench_obso.ready",
+      "kind": "control",
+      "label": "o_ready"
+    }
+  ],
+  "views": [
+    {
+      "id": "configuration",
+      "title": "双器件 JTAG 配置链",
+      "boxes": [
+        {
+          "node": "configuration_probe",
+          "x": 24,
+          "y": 38,
+          "w": 165,
+          "h": 78
+        },
+        {
+          "node": "configuration_fpga",
+          "x": 296,
+          "y": 38,
+          "w": 165,
+          "h": 78
+        },
+        {
+          "node": "configuration_bridge",
+          "x": 568,
+          "y": 38,
+          "w": 165,
+          "h": 78
+        },
+        {
+          "node": "configuration_timing",
+          "x": 24,
+          "y": 183,
+          "w": 165,
+          "h": 78
+        },
+        {
+          "node": "configuration_return",
+          "x": 568,
+          "y": 183,
+          "w": 165,
+          "h": 78
+        },
+        {
+          "node": "configuration_instruction",
+          "x": 24,
+          "y": 307,
+          "w": 236,
+          "h": 106
+        },
+        {
+          "node": "configuration_shift",
+          "x": 273,
+          "y": 307,
+          "w": 236,
+          "h": 106
+        },
+        {
+          "node": "configuration_status",
+          "x": 522,
+          "y": 307,
+          "w": 236,
+          "h": 106
+        }
+      ],
+      "explanation": {
+        "question": "本设计按 FPGA→桥器件顺序连接两段扫描寄存器。TAP 处于相应移位状态时，从主机 TDI 输出沿串行链追到 TDO 采样。TCK、TMS 同时扇出到两个 TAP。",
+        "steps": [
+          {
+            "text": "下载器移入串行位。FPGA 的 TDO 接入后级 TDI，最后一级送回下载器。",
+            "edges": [
+              "configuration_scan_in",
+              "configuration_scan_chain",
+              "configuration_sample"
+            ]
+          },
+          {
+            "text": "对照两条同源控制支路，两个 TAP 在同一组 TCK/TMS 下解释移位状态；本例可给桥器件装入 BYPASS 指令。",
+            "edges": [
+              "configuration_tap_a",
+              "configuration_tap_b"
+            ]
+          }
+        ],
+        "boundary": "图中为 TAP 扫描连接。器件专用配置指令及启动成功判据须依据实际器件手册另行展开。"
+      },
+      "links": [
+        {
+          "edge": "configuration_scan_in",
+          "fromSide": "right",
+          "toSide": "left",
+          "points": [],
+          "labelX": 242.5,
+          "labelY": 63.5
+        },
+        {
+          "edge": "configuration_scan_chain",
+          "fromSide": "right",
+          "toSide": "left",
+          "points": [],
+          "labelX": 514.5,
+          "labelY": 63.5
+        },
+        {
+          "edge": "configuration_sample",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "fromPos": 0.3333,
+          "points": [
+            [
+              622.9945,
+              132
+            ],
+            [
+              650.5,
+              132
+            ]
+          ],
+          "labelX": 628.5,
+          "labelY": 160.5
+        },
+        {
+          "edge": "configuration_tap_a",
+          "fromSide": "right",
+          "toSide": "bottom",
+          "fromPos": 0.3333,
+          "points": [
+            [
+              378.5,
+              208.9974
+            ]
+          ],
+          "labelX": 283.75,
+          "labelY": 195.4974
+        },
+        {
+          "edge": "configuration_tap_b",
+          "fromSide": "right",
+          "toSide": "bottom",
+          "toPos": 0.6667,
+          "fromPos": 0.6667,
+          "points": [
+            [
+              205,
+              235.0026
+            ],
+            [
+              205,
+              148
+            ],
+            [
+              678.0055,
+              148
+            ]
+          ],
+          "labelX": 441.50275,
+          "labelY": 134.5
+        }
+      ],
+      "width": 780,
+      "height": 460
+    },
+    {
+      "id": "testbench",
+      "title": "带回压接口的自检测试平台",
+      "boxes": [
+        {
+          "node": "testbench_seq",
+          "x": 42,
+          "y": 44,
+          "w": 156,
+          "h": 72
+        },
+        {
+          "node": "testbench_drive",
+          "x": 310,
+          "y": 44,
+          "w": 156,
+          "h": 72
+        },
+        {
+          "node": "testbench_obsi",
+          "x": 578,
+          "y": 44,
+          "w": 156,
+          "h": 72
+        },
+        {
+          "node": "testbench_sink",
+          "x": 42,
+          "y": 194,
+          "w": 156,
+          "h": 72
+        },
+        {
+          "node": "testbench_dut",
+          "x": 310,
+          "y": 194,
+          "w": 156,
+          "h": 72
+        },
+        {
+          "node": "testbench_ref",
+          "x": 578,
+          "y": 194,
+          "w": 156,
+          "h": 72
+        },
+        {
+          "node": "testbench_obso",
+          "x": 310,
+          "y": 344,
+          "w": 156,
+          "h": 72
+        },
+        {
+          "node": "testbench_score",
+          "x": 578,
+          "y": 344,
+          "w": 156,
+          "h": 72
+        }
+      ],
+      "explanation": {
+        "question": "输入与输出分别按本侧时钟沿采样。只有 valid 与 ready 同时有效才记为一笔事务。",
+        "steps": [
+          {
+            "text": "驱动器按场景施加激励，输入监视器以接口接受事件为准更新参考队列。",
+            "edges": [
+              "testbench_stim",
+              "testbench_apply",
+              "testbench_observe_in",
+              "testbench_predict",
+              "testbench_inready",
+              "testbench_seein"
+            ]
+          },
+          {
+            "text": "输出监视器只报告实际交付的项，计分板与队首比较。复位时按本例约定同时清空 DUT 在途项和期望队列。",
+            "edges": [
+              "testbench_observe_out",
+              "testbench_actual",
+              "testbench_expect",
+              "testbench_outready",
+              "testbench_seeout"
+            ]
+          }
+        ],
+        "boundary": "监视器分别采样接口的正向载荷与反向 ready。示例按顺序返回；乱序接口需按事务 ID 匹配。"
+      },
+      "links": [
+        {
+          "edge": "testbench_stim",
+          "fromSide": "right",
+          "toSide": "left",
+          "points": [],
+          "labelX": 254.0,
+          "labelY": 66.5
+        },
+        {
+          "edge": "testbench_apply",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "fromPos": 0.3333,
+          "toPos": 0.3333,
+          "points": [],
+          "labelX": 303.9948,
+          "labelY": 155.0
+        },
+        {
+          "edge": "testbench_observe_in",
+          "fromSide": "right",
+          "toSide": "left",
+          "points": [],
+          "labelX": 522.0,
+          "labelY": 66.5
+        },
+        {
+          "edge": "testbench_predict",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "fromPos": 0.3333,
+          "points": [
+            [
+              629.9947999999999,
+              132
+            ],
+            [
+              656.0,
+              132
+            ]
+          ],
+          "labelX": 620.0,
+          "labelY": 163.0
+        },
+        {
+          "edge": "testbench_observe_out",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "toPos": 0.3333,
+          "points": [
+            [
+              388.0,
+              282
+            ],
+            [
+              361.9948,
+              282
+            ]
+          ],
+          "labelX": 303.9948,
+          "labelY": 313.0
+        },
+        {
+          "edge": "testbench_expect",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "points": [],
+          "labelX": 626.5,
+          "labelY": 305.0
+        },
+        {
+          "edge": "testbench_actual",
+          "fromSide": "right",
+          "toSide": "left",
+          "points": [],
+          "labelX": 522.0,
+          "labelY": 366.5
+        },
+        {
+          "edge": "testbench_inready",
+          "fromSide": "top",
+          "toSide": "bottom",
+          "toPos": 0.6667,
+          "fromPos": 0.6667,
+          "points": [],
+          "labelX": 452.0052,
+          "labelY": 135.5
+        },
+        {
+          "edge": "testbench_seein",
+          "fromSide": "right",
+          "toSide": "bottom",
+          "toPos": 0.6667,
+          "points": [
+            [
+              482,
+              230.0
+            ],
+            [
+              482,
+              148
+            ],
+            [
+              682.0052,
+              148
+            ]
+          ],
+          "labelX": 582.0026,
+          "labelY": 134.5
+        },
+        {
+          "edge": "testbench_outready",
+          "fromSide": "right",
+          "toSide": "left",
+          "fromPos": 0.3333,
+          "points": [
+            [
+              294,
+              217.9976
+            ],
+            [
+              294,
+              230.0
+            ]
+          ],
+          "labelX": 246.0,
+          "labelY": 204.4976
+        },
+        {
+          "edge": "testbench_seeout",
+          "fromSide": "right",
+          "toSide": "top",
+          "toPos": 0.6667,
+          "fromPos": 0.6667,
+          "points": [
+            [
+              214,
+              242.0024
+            ],
+            [
+              214,
+              328
+            ],
+            [
+              414.0052,
+              328
+            ]
+          ],
+          "labelX": 274.0,
+          "labelY": 341.5
+        }
+      ],
+      "width": 780,
+      "height": 460
+    },
+    {
+      "id": "design-flow",
+      "title": "FPGA 实现与时序回归",
+      "boxes": [
+        {
+          "node": "design-flow_src",
+          "x": 24,
+          "y": 38,
+          "w": 182,
+          "h": 78
+        },
+        {
+          "node": "design-flow_syn",
+          "x": 278,
+          "y": 38,
+          "w": 165,
+          "h": 78
+        },
+        {
+          "node": "design-flow_impl",
+          "x": 532,
+          "y": 38,
+          "w": 165,
+          "h": 78
+        },
+        {
+          "node": "design-flow_edit",
+          "x": 278,
+          "y": 178,
+          "w": 182,
+          "h": 78
+        },
+        {
+          "node": "design-flow_sta",
+          "x": 532,
+          "y": 178,
+          "w": 165,
+          "h": 78
+        },
+        {
+          "node": "design-flow_board",
+          "x": 278,
+          "y": 318,
+          "w": 165,
+          "h": 78
+        },
+        {
+          "node": "design-flow_image",
+          "x": 532,
+          "y": 318,
+          "w": 182,
+          "h": 78
+        }
+      ],
+      "explanation": {
+        "question": "示例采用从约束、综合、实现到下载的一条迭代。每次验收须关联同一版 RTL、约束和工具配置。",
+        "steps": [
+          {
+            "text": "从输入版本追到实现报告，判定必须覆盖目标时钟、约束和分析角。",
+            "edges": [
+              "design-flow_rtl",
+              "design-flow_net",
+              "design-flow_paths"
+            ]
+          },
+          {
+            "text": "若不满足，分析关键路径并回到综合；通过后为同一版生成映像并在板上自检。",
+            "edges": [
+              "design-flow_fail",
+              "design-flow_rerun",
+              "design-flow_pass",
+              "design-flow_load"
+            ]
+          }
+        ],
+        "boundary": "图中箭头表示开发活动和工件的传递。上板前还需满足项目规定的其他签核条件。"
+      },
+      "links": [
+        {
+          "edge": "design-flow_rtl",
+          "fromSide": "right",
+          "toSide": "left",
+          "points": [],
+          "labelX": 242.0,
+          "labelY": 63.5
+        },
+        {
+          "edge": "design-flow_net",
+          "fromSide": "right",
+          "toSide": "left",
+          "points": [],
+          "labelX": 487.5,
+          "labelY": 63.5
+        },
+        {
+          "edge": "design-flow_paths",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "points": [],
+          "labelX": 578.5,
+          "labelY": 147.0
+        },
+        {
+          "edge": "design-flow_pass",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "points": [
+            [
+              614.5,
+              272
+            ],
+            [
+              623.0,
+              272
+            ]
+          ],
+          "labelX": 606.5,
+          "labelY": 295.0
+        },
+        {
+          "edge": "design-flow_fail",
+          "fromSide": "left",
+          "toSide": "right",
+          "points": [],
+          "labelX": 496.0,
+          "labelY": 203.5
+        },
+        {
+          "edge": "design-flow_rerun",
+          "fromSide": "top",
+          "toSide": "bottom",
+          "points": [
+            [
+              369.0,
+              162
+            ],
+            [
+              360.5,
+              162
+            ]
+          ],
+          "labelX": 324.5,
+          "labelY": 139.0
+        },
+        {
+          "edge": "design-flow_load",
+          "fromSide": "left",
+          "toSide": "right",
+          "points": [],
+          "labelX": 487.5,
+          "labelY": 343.5
+        }
+      ],
+      "width": 780,
+      "height": 460
+    }
+  ]
+}

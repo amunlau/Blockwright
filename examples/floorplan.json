@@ -1,0 +1,15 @@
+{
+  "title": "采集处理链的 FPGA 区域规划",
+  "kind": "floorplan",
+  "stage": "方案规划，格点仅表达相对位置",
+  "grid": [12, 8],
+  "assumptions": "教学器件。区域独占；灰底保留给布线与后续逻辑。没有引入实际芯片坐标、资源利用率或时序报告。",
+  "regions": [
+    {"id":"rx","label":"输入接口与采样","rect":[0,2,2,5],"resource":"靠近示例西侧输入 Bank，缩短源同步输入的区域跨度。","colorRole":"interface"},
+    {"id":"fifo","label":"跨域缓冲","rect":[2,3,3,4],"resource":"保留存储列给双口 FIFO；读写时钟分别进入各自侧。","colorRole":"storage"},
+    {"id":"filter","label":"滤波流水线","rect":[5,3,4,4],"resource":"靠近乘加资源，系数存储与流水寄存器放在本区域。","colorRole":"compute"},
+    {"id":"dma","label":"结果搬运","rect":[9,2,3,5],"resource":"面向东侧存储接口，输出与返回状态分别回到对应端口。","colorRole":"data"},
+    {"id":"csr","label":"配置与状态","rect":[3,0,6,2],"resource":"在数据区下方保留控制通道，复位与调试单独约束。","colorRole":"control"}
+  ],
+  "reading": "由西向东追踪输入、FIFO、计算和搬运。初步规划将 FIFO 与计算块相邻；实际放置后应对照器件资源列、拥塞与实现时序报告。"
+}

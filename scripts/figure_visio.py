@@ -76,7 +76,7 @@ def add_geometry(shape, kind, data, page_height):
         cell(row, "Y", dy / PX, f"Height*{dy / height:.14g}")
 
 
-def vsdx_bytes(spec, objects, height):
+def vsdx_bytes(spec, objects, height, *, width=WIDTH):
     """Match svg_bytes / pptx_bytes. Scene order determines Visio paint order."""
     page = root("PageContents")
     shapes = sub(page, "Shapes")
@@ -90,7 +90,7 @@ def vsdx_bytes(spec, objects, height):
 
     # Reuse the ordinary exporter's document, page dimensions, styles, and window
     # relationships. Only page contents differ between a circuit and a time plot.
-    view = {"id": "figure", "title": "Figure 1", "width": WIDTH, "height": height,
+    view = {"id": "figure", "title": "Figure 1", "width": width, "height": height,
             "boxes": [], "links": []}
     shell, output = BytesIO(), BytesIO()
     write_vsdx({"nodes": [], "edges": [], "title": spec["title"]}, [view], shell)

@@ -1,0 +1,24 @@
+{
+  "title": "AXI4-Lite 单拍写：地址、数据与写响应分别握手",
+  "assumptions": "教学设计，32 位数据、4 位字节选通。已离开复位。接收端可暂存一笔先到的地址或数据；返回一次 OKAY 后接受下一笔。",
+  "reading": "事务 A 在 1.5 接受 W、2.5 接受 AW、4.5 接受 B。事务 B 在 5.5 接受 AW、6.5 接受 W、7.5 接受 B。每处接受判定都取本通道上升沿前的 VALID 与 READY。A 的 WSTRB 为 0x3，仅低两个字节有效。",
+  "duration": 8,
+  "signals": [
+    {"id":"clk","label":"ACLK","kind":"clock","period":1,"firstRise":0.5},
+    {"id":"awvalid","label":"AWVALID","kind":"digital","intervals":[[0,1.6,"0"],[1.6,2.5,"1"],[2.5,4.5,"0"],[4.5,5.5,"1"],[5.5,8,"0"]]},
+    {"id":"awready","label":"AWREADY","kind":"digital","intervals":[[0,2,"0"],[2,3,"1"],[3,5,"0"],[5,6,"1"],[6,8,"0"]]},
+    {"id":"addr","label":"AWADDR[31:0]","kind":"bus","bits":32,"intervals":[[0,1.6,"X"],[1.6,2.5,"0x1000"],[2.5,4.5,"X"],[4.5,5.5,"0x1004"],[5.5,8,"X"]]},
+    {"id":"wvalid","label":"WVALID","kind":"digital","intervals":[[0,0.2,"0"],[0.2,1.5,"1"],[1.5,5.5,"0"],[5.5,6.5,"1"],[6.5,8,"0"]]},
+    {"id":"wready","label":"WREADY","kind":"digital","intervals":[[0,1,"0"],[1,2,"1"],[2,6,"0"],[6,7,"1"],[7,8,"0"]]},
+    {"id":"data","label":"WDATA[31:0]","kind":"bus","bits":32,"intervals":[[0,0.2,"X"],[0.2,1.5,"0xABCD"],[1.5,5.5,"X"],[5.5,6.5,"0x42"],[6.5,8,"X"]]},
+    {"id":"strb","label":"WSTRB[3:0]","kind":"bus","bits":4,"intervals":[[0,0.2,"X"],[0.2,1.5,"0x3"],[1.5,5.5,"X"],[5.5,6.5,"0xF"],[6.5,8,"X"]]},
+    {"id":"bvalid","label":"BVALID","kind":"digital","intervals":[[0,2.5,"0"],[2.5,4.5,"1"],[4.5,6.5,"0"],[6.5,7.5,"1"],[7.5,8,"0"]]},
+    {"id":"bready","label":"BREADY","kind":"digital","intervals":[[0,4,"0"],[4,5,"1"],[5,7,"0"],[7,8,"1"]]},
+    {"id":"resp","label":"BRESP[1:0]","kind":"bus","bits":2,"intervals":[[0,2.5,"X"],[2.5,4.5,"0b00"],[4.5,6.5,"X"],[6.5,7.5,"0b00"],[7.5,8,"X"]]}
+  ],
+  "panels": [
+    {"kind":"timing","title":"AW · 地址通道","note":"A 的地址后到，B 的地址先到。波形从左至右以 ACLK 周期为单位。","rows":["clk","awvalid","awready","addr"],"marks":[{"t":2.5,"label":"AW·A"},{"t":5.5,"label":"AW·B"}],"handshakes":[{"clock":"clk","valid":"awvalid","ready":"awready","payload":["addr"],"acceptedAt":[2.5,5.5]}]},
+    {"kind":"timing","title":"W · 数据与写选通","note":"0.5 沿 W 被阻塞，载荷和选通保持至 1.5 沿接受。","rows":["wvalid","wready","data","strb"],"marks":[{"t":1.5,"label":"W·A"},{"t":6.5,"label":"W·B"}],"handshakes":[{"clock":"clk","valid":"wvalid","ready":"wready","payload":["data","strb"],"acceptedAt":[1.5,6.5]}]},
+    {"kind":"timing","title":"B · 写响应","note":"每笔写在地址和数据均接受后产生响应；3.5 沿等待，4.5 沿接受 A 的响应。","rows":["bvalid","bready","resp"],"marks":[{"t":4.5,"label":"B·A"},{"t":7.5,"label":"B·B"}],"handshakes":[{"clock":"clk","valid":"bvalid","ready":"bready","payload":["resp"],"acceptedAt":[4.5,7.5]}]}
+  ]
+}

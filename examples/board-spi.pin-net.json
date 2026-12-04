@@ -1,0 +1,36 @@
+{
+  "title": "SPI 启动接口的器件引脚与板级网络",
+  "reading": "U1 拉低片选并输出时钟，命令沿 MOSI 送入 U2，读数据沿 MISO 返回。J1 引出同一组网络供观测。上电复位期间假定 U1 的片选引脚为高阻，R1 将其拉高。",
+  "assumptions": "教学接口摘图。球位、电压与阻值为示例，采用 3.3 V 单线 SPI，J1 仅供高阻探测。实板应按器件封装核对全部引脚、其余功能脚的偏置及去耦。",
+  "externalNets": ["VCC_3V3", "GND"],
+  "parts": [
+    {"ref":"U1","value":"FPGA 配置端口","role":"control","pins":[
+      {"number":"B3","name":"SCLK","kind":"out","net":"SPI_SCLK"},
+      {"number":"C4","name":"DOUT","kind":"out","net":"SPI_MOSI"},
+      {"number":"D4","name":"DIN","kind":"in","net":"SPI_MISO"},
+      {"number":"E2","name":"CS_N","kind":"tri_state","net":"SPI_CS_N"},
+      {"number":"A1","name":"VCCIO","kind":"power_in","net":"VCC_3V3"},
+      {"number":"A2","name":"VSS","kind":"power_in","net":"GND"}
+    ]},
+    {"ref":"U2","value":"SPI Flash","role":"storage","pins":[
+      {"number":"6","name":"CLK","kind":"in","net":"SPI_SCLK"},
+      {"number":"5","name":"SI","kind":"in","net":"SPI_MOSI"},
+      {"number":"2","name":"SO","kind":"tri_state","net":"SPI_MISO"},
+      {"number":"1","name":"CS_N","kind":"in","net":"SPI_CS_N"},
+      {"number":"8","name":"VCC","kind":"power_in","net":"VCC_3V3"},
+      {"number":"4","name":"GND","kind":"power_in","net":"GND"}
+    ]},
+    {"ref":"J1","value":"测试连接器","role":"interface","pins":[
+      {"number":"1","name":"CLK","kind":"passive","net":"SPI_SCLK"},
+      {"number":"2","name":"MOSI","kind":"passive","net":"SPI_MOSI"},
+      {"number":"3","name":"MISO","kind":"passive","net":"SPI_MISO"},
+      {"number":"4","name":"SEL_N","kind":"passive","net":"SPI_CS_N"},
+      {"number":"5","name":"GND","kind":"passive","net":"GND"},
+      {"number":"6","name":"SPARE","kind":"passive","noConnect":true}
+    ]},
+    {"ref":"R1","value":"10 kΩ 上拉","role":"neutral","pins":[
+      {"number":"1","name":"1","kind":"passive","net":"VCC_3V3"},
+      {"number":"2","name":"2","kind":"passive","net":"SPI_CS_N"}
+    ]}
+  ]
+}

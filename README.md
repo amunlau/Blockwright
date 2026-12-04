@@ -1,10 +1,21 @@
 # Blockwright
 
-Blockwright 是面向 FPGA、SoC、板级电路和 AI 系统的工程绘图技能。它把设计中的模块、端口、信号方向和关键条件写入模型，再生成可以继续修改的图。下图中，E6 沿同时读出旧队首、写入新数据。沿后的占用量仍为 4，读者可以在同一页核对握手条件、槽位和波形。
+Blockwright 是面向 FPGA、SoC、板级电路和 AI 系统的可编辑工程绘图技能，覆盖五类二十种图。它能从需求、RTL、文档、简图或多页 Visio 提取设计关系，在同一组视图中解释模块连接、时钟与复位、数据通路、流水线和接口时序。默认交付紧凑的高信息密度 PowerPoint 彩图，Word 优先配 Visio，按需使用 draw.io 或 SVG，支持联网补证与断点续作。
+
+**v1.0.0**　[二十种图的选择与验收](references/diagram-catalog.md) · [版本发布说明](RELEASES.md)
+
+下图的 E6 沿同时读出旧队首、写入新数据，沿后占用量仍为 4。同一页可以核对握手条件、槽位和波形。
 
 ![满队列同时读写，握手通路、槽位快照与逐拍波形对照](examples/fifo-boundary.svg)
 
 [查看示例模型](examples/fifo-boundary.json) · [下载可编辑的 PowerPoint](examples/fifo-boundary.pptx)
+
+### 从这两份主稿开始
+
+| 要解决的问题 | 可编辑示例 | 从哪一处读起 |
+|---|---|---|
+| 一笔采样怎样从 PL 进入内存，软件怎样得知完成？ | [PS/PL 采集系统 · 六页架构图](examples/architecture-family.pptx) · [模型生成器](examples/architecture-family.py) | 先看总图，再按同一组端口追踪互连、双时钟 FIFO、两域复位和完成中断。 |
+| 加法器饱和时输出什么，下游暂停会不会覆盖结果？ | [饱和数据通路与两级流水 · 两页](examples/logic-functions-pipeline.pptx) · [模型和逐拍数据](examples/logic-functions-pipeline.json) | 第一页对照 255+0 和 255+1，第二页核对 E3 停顿与 E4 同拍送出、推进和接收。 |
 
 ## 作为 Agent 技能使用
 
@@ -43,6 +54,9 @@ python -B -X utf8 -m unittest discover -s tests
 
 | 任务 | 入口 |
 |---|---|
+| 从顶层、系统、总线、时钟域、复位、平台中选择架构视角 | [系统与架构](references/system-architecture.md) |
+| 拆出模块、数据通路、状态机或流水线 | [逻辑与功能](references/logic-function.md) · [工程师博客、论坛、协议与绘图资料的采用方法](references/architecture-logic-research.md) |
+| 追踪板级脚号与多点网，或画地址、配置、验证及布局视图 | [板级引脚与网络](references/board-pin-net.md) · [完整图种目录](references/diagram-catalog.md) |
 | 把模块与引脚整理成可核对的模型 | [节点、端口与视图](references/model.md) · [领域建模](references/domains.md) |
 | 在固定图幅中排布密集通路和返回信号 | [布局与净距](references/layout.md) · [信息密度标尺](references/ppt-density.md) |
 | 检查时钟沿、握手和报文字段 | [时序与字段](references/signals.md) |
