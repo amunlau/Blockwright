@@ -1,0 +1,19 @@
+{
+  "title": "两次读请求如何共用一个返回端口",
+  "assumptions": "教学设计。A、B 的响应经过同一返回端口，端口每次仅服务一项。下方工况从两项数据均已准备好时开始。",
+  "reading": "先沿上半页从请求追到各自的响应，再看下半页谁占用共享返回端口。A 先获得两个时隙，释放后的同一边界 B 接手。下半页给出一种设计调度，消息图的纵距只表示先后。",
+  "panels": [
+    {"kind":"sequence","title":"(a) 从请求到带标签的响应","lanes":["请求方 A","共享服务端","请求方 B"],
+     "events":[
+        {"id":"get_a","from":"请求方 A","to":"共享服务端","label":"发出读请求，标签 A"},
+        {"id":"get_b","from":"请求方 B","to":"共享服务端","label":"发出读请求，标签 B"},
+        {"id":"ret_a","from":"共享服务端","to":"请求方 A","label":"返回 A 的数据","after":"get_a"},
+        {"id":"ret_b","from":"共享服务端","to":"请求方 B","label":"返回 B 的数据","after":"get_b"}]},
+    {"kind":"occupancy","title":"(b) 返回端口的占用时间","unit":"时隙","duration":4,"lanes":["返回端口","A 接收","B 接收"],
+     "intervals":[
+        {"lane":"返回端口","start":0,"end":2,"label":"A 的响应"},
+        {"lane":"返回端口","start":2,"end":4,"label":"B 的响应"},
+        {"lane":"A 接收","start":0,"end":2,"label":"A 收数"},
+        {"lane":"B 接收","start":2,"end":4,"label":"B 收数"}]}
+  ]
+}

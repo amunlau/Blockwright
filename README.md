@@ -1,0 +1,58 @@
+# Blockwright
+
+Blockwright 是面向 FPGA、SoC、板级电路和 AI 系统的工程绘图技能。它把设计中的模块、端口、信号方向和关键条件写入模型，再生成可以继续修改的图。下图中，E6 沿同时读出旧队首、写入新数据。沿后的占用量仍为 4，读者可以在同一页核对握手条件、槽位和波形。
+
+![满队列同时读写，握手通路、槽位快照与逐拍波形对照](examples/fifo-boundary.svg)
+
+[查看示例模型](examples/fifo-boundary.json) · [下载可编辑的 PowerPoint](examples/fifo-boundary.pptx)
+
+## 作为 Agent 技能使用
+
+将整个仓库目录放入所用 Agent 的技能目录，命名为 `blockwright`，让 `SKILL.md` 位于该目录第一层。也可以在当前工作区让 Agent 直接读取[技能入口](SKILL.md)。提供设计需求、RTL、现有图稿或接口表，并说明希望在哪种软件中继续编辑。
+
+例如，可以提出这样的任务：
+
+> 使用 Blockwright，根据附带的采集链模型画出写侧和读侧的握手。保留数据位宽，展开跨域 FIFO 的指针同步，并交付可编辑的 PowerPoint。
+
+系统框图支持原生 PowerPoint、Visio、draw.io 和 SVG；门级、时序、报文等专用图种及其支持的格式见[导出说明](references/export.md)。还原既有设计时，可将已证实的参数、设计选择和未知项分别记录。已有主稿可结合[检查点](references/resume.md)继续修订。
+
+## 用脚本生成一张图
+
+以下命令从仓库根目录运行。示例采用 Python 3.14。系统框图的模型检查和 SVG、VSDX、draw.io 导出只需标准库。
+
+```sh
+mkdir out
+python scripts/check_model.py examples/switch-array.json
+python scripts/export_diagram.py examples/switch-array.json out/matrix.svg --view matrix
+python scripts/inspect_artifact.py out/matrix.svg --model examples/switch-array.json --view matrix
+```
+
+最后一条命令会回读图中的节点、标签和连线。成功时，`pages` 为 1，`differences` 为空。导出器会保护已有图件；再次生成时请选用新的输出文件名。
+
+在已激活的 Python 虚拟环境中，安装下列依赖可生成 PowerPoint、检查 PDF 并运行完整测试：
+
+```sh
+python -m pip install -r requirements.txt
+python scripts/export_diagram.py examples/switch-array.json out/switch-array.pptx
+python -B -X utf8 -m unittest discover -s tests
+```
+
+生成文件无需安装 Office。要检查文字换行、打印字号和拖动后的连线，请使用相应的渲染器或编辑器打开最终文件。
+
+## 按任务查阅
+
+| 任务 | 入口 |
+|---|---|
+| 把模块与引脚整理成可核对的模型 | [节点、端口与视图](references/model.md) · [领域建模](references/domains.md) |
+| 在固定图幅中排布密集通路和返回信号 | [布局与净距](references/layout.md) · [信息密度标尺](references/ppt-density.md) |
+| 检查时钟沿、握手和报文字段 | [时序与字段](references/signals.md) |
+| 将工程结构、观测点和性能曲线对照 | [组合面板](references/scientific-panels.md) · [数据与图像复现](references/plot-reproduction.md) |
+| 查看成图及验证范围 | [示例文件](examples/) · [验收记录](references/verification.md) |
+
+## 许可与引用
+
+本项目采用自定义非商业许可。**禁止商用。复制或修改本项目的全部或部分内容，须在副本或修改版中保留对 Blockwright 的引用和许可文本。** 可使用下列引用，并在有来源链接时附上链接。
+
+> Blockwright 项目贡献者：《Blockwright》，工程绘图软件与技能。
+
+完整条款见 [LICENSE](LICENSE)，机器可读的引用信息见 [CITATION.cff](CITATION.cff)。

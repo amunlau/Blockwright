@@ -1,0 +1,21 @@
+# Python environments, bytecode and test outputs
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Generated drawings, local checkpoints and Office lock files
+/out/
+.blockwright/
+.blockwright-*
+~$*
+
+# Local environment and desktop metadata
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db

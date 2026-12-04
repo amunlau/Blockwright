@@ -1,0 +1,573 @@
+{
+  "title": "单项弹性缓冲的状态与动作",
+  "evidence": {
+    "*": {
+      "status": "design",
+      "note": "原创教学设计，单时钟、同步复位、无旁路。"
+    }
+  },
+  "nodes": [
+    {
+      "id": "rst",
+      "colorRole": "clock",
+      "label": "同步复位",
+      "symbol": "block",
+      "ports": [
+        {
+          "id": "o_reset",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "id": "empty",
+      "colorRole": "status",
+      "label": "EMPTY\n输入可接收",
+      "symbol": "state",
+      "ports": [
+        {
+          "id": "i_reset",
+          "direction": "in"
+        },
+        {
+          "id": "o_take",
+          "direction": "out"
+        },
+        {
+          "id": "i_drain",
+          "direction": "in"
+        },
+        {
+          "id": "o_empty_idle",
+          "direction": "out"
+        },
+        {
+          "id": "i_empty_idle",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "id": "full",
+      "colorRole": "status",
+      "label": "FULL\n输出有效",
+      "symbol": "state",
+      "ports": [
+        {
+          "id": "i_take",
+          "direction": "in"
+        },
+        {
+          "id": "o_drain",
+          "direction": "out"
+        },
+        {
+          "id": "o_full_wait",
+          "direction": "out"
+        },
+        {
+          "id": "i_full_wait",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "id": "occ",
+      "colorRole": "decision",
+      "label": "当前已满？",
+      "symbol": "decision",
+      "ports": [
+        {
+          "id": "o_empty_check",
+          "direction": "out"
+        },
+        {
+          "id": "o_full_check",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "id": "iv",
+      "colorRole": "decision",
+      "label": "输入有效？",
+      "symbol": "decision",
+      "ports": [
+        {
+          "id": "i_empty_check",
+          "direction": "in"
+        },
+        {
+          "id": "o_store",
+          "direction": "out"
+        },
+        {
+          "id": "o_skip",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "id": "ore",
+      "colorRole": "decision",
+      "label": "下游就绪？",
+      "symbol": "decision",
+      "ports": [
+        {
+          "id": "i_full_check",
+          "direction": "in"
+        },
+        {
+          "id": "o_stall",
+          "direction": "out"
+        },
+        {
+          "id": "o_release",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "id": "write",
+      "colorRole": "data",
+      "label": "锁存数据\n置为 FULL",
+      "symbol": "block",
+      "ports": [
+        {
+          "id": "i_store",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "id": "hold",
+      "colorRole": "storage",
+      "label": "数据与状态保持",
+      "symbol": "block",
+      "ports": [
+        {
+          "id": "i_skip",
+          "direction": "in"
+        },
+        {
+          "id": "i_stall",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "id": "pop",
+      "colorRole": "control",
+      "label": "释放该项\n回到 EMPTY",
+      "symbol": "block",
+      "ports": [
+        {
+          "id": "i_release",
+          "direction": "in"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "reset",
+      "source": "rst.o_reset",
+      "target": "empty.i_reset",
+      "label": "采样到复位",
+      "kind": "control"
+    },
+    {
+      "id": "take",
+      "source": "empty.o_take",
+      "target": "full.i_take",
+      "label": "in_valid = 1",
+      "kind": "control"
+    },
+    {
+      "id": "drain",
+      "source": "full.o_drain",
+      "target": "empty.i_drain",
+      "label": "out_ready = 1",
+      "kind": "control"
+    },
+    {
+      "id": "empty_idle",
+      "source": "empty.o_empty_idle",
+      "target": "empty.i_empty_idle",
+      "label": "in_valid = 0",
+      "kind": "control"
+    },
+    {
+      "id": "full_wait",
+      "source": "full.o_full_wait",
+      "target": "full.i_full_wait",
+      "label": "out_ready = 0",
+      "kind": "control"
+    },
+    {
+      "id": "empty_check",
+      "source": "occ.o_empty_check",
+      "target": "iv.i_empty_check",
+      "label": "否",
+      "kind": "control"
+    },
+    {
+      "id": "full_check",
+      "source": "occ.o_full_check",
+      "target": "ore.i_full_check",
+      "label": "是",
+      "kind": "control"
+    },
+    {
+      "id": "store",
+      "source": "iv.o_store",
+      "target": "write.i_store",
+      "label": "是",
+      "kind": "control"
+    },
+    {
+      "id": "skip",
+      "source": "iv.o_skip",
+      "target": "hold.i_skip",
+      "label": "否",
+      "kind": "control"
+    },
+    {
+      "id": "stall",
+      "source": "ore.o_stall",
+      "target": "hold.i_stall",
+      "label": "否",
+      "kind": "control"
+    },
+    {
+      "id": "release",
+      "source": "ore.o_release",
+      "target": "pop.i_release",
+      "label": "是",
+      "kind": "control"
+    }
+  ],
+  "views": [
+    {
+      "id": "state",
+      "title": "事务缓冲的两个状态",
+      "width": 850,
+      "height": 350,
+      "boxes": [
+        {
+          "node": "rst",
+          "x": 25,
+          "y": 147,
+          "w": 110,
+          "h": 56
+        },
+        {
+          "node": "empty",
+          "x": 240,
+          "y": 125,
+          "w": 170,
+          "h": 100
+        },
+        {
+          "node": "full",
+          "x": 585,
+          "y": 125,
+          "w": 170,
+          "h": 100
+        }
+      ],
+      "links": [
+        {
+          "edge": "reset",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 184,
+          "labelY": 157,
+          "points": []
+        },
+        {
+          "edge": "take",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 500,
+          "labelY": 155,
+          "points": []
+        },
+        {
+          "edge": "drain",
+          "fromSide": "bottom",
+          "toSide": "bottom",
+          "labelX": 495,
+          "labelY": 282,
+          "points": [
+            [
+              670,
+              297
+            ],
+            [
+              325,
+              297
+            ]
+          ]
+        },
+        {
+          "edge": "empty_idle",
+          "fromSide": "left",
+          "toSide": "top",
+          "labelX": 277,
+          "labelY": 49,
+          "points": [
+            [
+              211,
+              112
+            ],
+            [
+              241,
+              67
+            ],
+            [
+              325,
+              67
+            ]
+          ]
+        },
+        {
+          "edge": "full_wait",
+          "fromSide": "right",
+          "toSide": "top",
+          "labelX": 734,
+          "labelY": 49,
+          "points": [
+            [
+              792,
+              145
+            ],
+            [
+              792,
+              67
+            ],
+            [
+              670,
+              67
+            ]
+          ]
+        }
+      ],
+      "explanation": {
+        "question": "单项缓冲区什么时候接收、阻塞和释放？",
+        "steps": [
+          {
+            "text": "本例选择同步高有效复位。复位优先，在有效沿回到 EMPTY。",
+            "edges": [
+              "reset"
+            ]
+          },
+          {
+            "text": "EMPTY 时输入 ready 为高。有效沿采到 in_valid=1 就保存该项并进入 FULL，否则保持空。",
+            "edges": [
+              "take",
+              "empty_idle"
+            ]
+          },
+          {
+            "text": "FULL 时输出 valid 为高且上游停止写入。out_ready=0 时保持数据，采到 out_ready=1 后消费该项并回到 EMPTY。",
+            "edges": [
+              "full_wait",
+              "drain"
+            ]
+          }
+        ],
+        "boundary": "本设计没有旁路，也不在同一个沿同时出队和入队。图中自环表示保留状态。"
+      }
+    },
+    {
+      "id": "decisions",
+      "title": "解除复位后一个上升沿的动作",
+      "width": 850,
+      "height": 385,
+      "boxes": [
+        {
+          "node": "occ",
+          "x": 339,
+          "y": 15,
+          "w": 172,
+          "h": 70
+        },
+        {
+          "node": "iv",
+          "x": 150,
+          "y": 130,
+          "w": 170,
+          "h": 72
+        },
+        {
+          "node": "ore",
+          "x": 530,
+          "y": 130,
+          "w": 170,
+          "h": 72
+        },
+        {
+          "node": "write",
+          "x": 55,
+          "y": 290,
+          "w": 165,
+          "h": 61
+        },
+        {
+          "node": "hold",
+          "x": 333,
+          "y": 290,
+          "w": 180,
+          "h": 61
+        },
+        {
+          "node": "pop",
+          "x": 615,
+          "y": 290,
+          "w": 165,
+          "h": 61
+        }
+      ],
+      "links": [
+        {
+          "edge": "empty_check",
+          "fromSide": "left",
+          "toSide": "top",
+          "labelX": 268,
+          "labelY": 38,
+          "points": [
+            [
+              235,
+              50
+            ]
+          ]
+        },
+        {
+          "edge": "full_check",
+          "fromSide": "right",
+          "toSide": "top",
+          "labelX": 570,
+          "labelY": 38,
+          "points": [
+            [
+              615,
+              50
+            ]
+          ]
+        },
+        {
+          "edge": "store",
+          "fromSide": "left",
+          "toSide": "top",
+          "labelX": 120,
+          "labelY": 195,
+          "points": [
+            [
+              137.5,
+              166
+            ]
+          ]
+        },
+        {
+          "edge": "skip",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 347,
+          "labelY": 218,
+          "points": [
+            [
+              355,
+              166
+            ],
+            [
+              355,
+              250
+            ],
+            [
+              306,
+              250
+            ],
+            [
+              306,
+              320.5
+            ]
+          ]
+        },
+        {
+          "edge": "stall",
+          "fromSide": "left",
+          "toSide": "right",
+          "labelX": 504,
+          "labelY": 218,
+          "points": [
+            [
+              485,
+              166
+            ],
+            [
+              485,
+              250
+            ],
+            [
+              540,
+              250
+            ],
+            [
+              540,
+              320.5
+            ]
+          ]
+        },
+        {
+          "edge": "release",
+          "fromSide": "right",
+          "toSide": "top",
+          "labelX": 736,
+          "labelY": 195,
+          "points": [
+            [
+              727,
+              166
+            ],
+            [
+              727,
+              247
+            ],
+            [
+              697.5,
+              247
+            ]
+          ]
+        }
+      ],
+      "explanation": {
+        "question": "在解除复位后的一个时钟沿，寄存器实际执行什么动作？",
+        "steps": [
+          {
+            "text": "先按沿前的占用状态分成空和满两种情况。",
+            "edges": [
+              "empty_check",
+              "full_check"
+            ]
+          },
+          {
+            "text": "若为空，则由输入 valid 决定是否写一次。输入无效时保持原状态。",
+            "edges": [
+              "store",
+              "skip"
+            ]
+          },
+          {
+            "text": "若为满，则由输出 ready 决定是否释放当前项。下游暂停期间，原数据与状态都保持。",
+            "edges": [
+              "stall",
+              "release"
+            ]
+          }
+        ],
+        "boundary": "两页说明同一设计。连线上的“是、否”是条件的结果，图中的流程次序不引入额外时钟周期。"
+      }
+    }
+  ]
+}

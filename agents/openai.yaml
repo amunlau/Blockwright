@@ -1,0 +1,4 @@
+interface:
+  display_name: "Blockwright"
+  short_description: "默认高复杂度的芯片、板级与系统工程彩图，可编辑、可阐释并支持断点续作"
+  default_prompt: "使用 $blockwright 按白底浅色功能分区的工程风格绘制高复杂度可编辑主图。展开关键单元，使图元紧凑且不重叠。PowerPoint 主图按中高或高信息密度组织，让读者能在图上追通一次操作和改变结果的条件。"

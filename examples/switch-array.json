@@ -1,0 +1,2536 @@
+{
+  "title": "4 入 4 出单播交换阵列",
+  "description": "单时钟，输入保持队首，出口每周期可接收一个字。有效目的地址落在已配置的出口范围内。上方行固定优先；单周期组合选择与确认，无流水寄存器。布局用于说明逻辑连接。",
+  "evidence": {
+    "*": {
+      "status": "design",
+      "note": "本练习的独立设计约定；参数、优先级与数据通路均由本配置生成。"
+    }
+  },
+  "nodes": [
+    {
+      "id": "fabric",
+      "label": "交换矩阵    队首沿行向右传递，胜者沿列向下传递",
+      "ports": []
+    },
+    {
+      "id": "column_0",
+      "label": "出口 O0 的选择链    上方有效优先",
+      "ports": [],
+      "parent": "fabric"
+    },
+    {
+      "id": "seed0",
+      "label": "空胜者 0",
+      "ports": [
+        {
+          "id": "empty",
+          "direction": "out",
+          "width": 19,
+          "protocol": "winner"
+        }
+      ],
+      "parent": "column_0",
+      "colorRole": "status"
+    },
+    {
+      "id": "o0",
+      "label": "O0\n接收胜者",
+      "ports": [
+        {
+          "id": "word",
+          "direction": "in",
+          "width": 19,
+          "protocol": "winner"
+        },
+        {
+          "id": "mask",
+          "direction": "out",
+          "width": 4,
+          "protocol": "ack-mask"
+        }
+      ],
+      "colorRole": "interface"
+    },
+    {
+      "id": "column_1",
+      "label": "出口 O1 的选择链    上方有效优先",
+      "ports": [],
+      "parent": "fabric"
+    },
+    {
+      "id": "seed1",
+      "label": "空胜者 1",
+      "ports": [
+        {
+          "id": "empty",
+          "direction": "out",
+          "width": 19,
+          "protocol": "winner"
+        }
+      ],
+      "parent": "column_1",
+      "colorRole": "status"
+    },
+    {
+      "id": "o1",
+      "label": "O1\n接收胜者",
+      "ports": [
+        {
+          "id": "word",
+          "direction": "in",
+          "width": 19,
+          "protocol": "winner"
+        },
+        {
+          "id": "mask",
+          "direction": "out",
+          "width": 4,
+          "protocol": "ack-mask"
+        }
+      ],
+      "colorRole": "interface"
+    },
+    {
+      "id": "column_2",
+      "label": "出口 O2 的选择链    上方有效优先",
+      "ports": [],
+      "parent": "fabric"
+    },
+    {
+      "id": "seed2",
+      "label": "空胜者 2",
+      "ports": [
+        {
+          "id": "empty",
+          "direction": "out",
+          "width": 19,
+          "protocol": "winner"
+        }
+      ],
+      "parent": "column_2",
+      "colorRole": "status"
+    },
+    {
+      "id": "o2",
+      "label": "O2\n接收胜者",
+      "ports": [
+        {
+          "id": "word",
+          "direction": "in",
+          "width": 19,
+          "protocol": "winner"
+        },
+        {
+          "id": "mask",
+          "direction": "out",
+          "width": 4,
+          "protocol": "ack-mask"
+        }
+      ],
+      "colorRole": "interface"
+    },
+    {
+      "id": "column_3",
+      "label": "出口 O3 的选择链    上方有效优先",
+      "ports": [],
+      "parent": "fabric"
+    },
+    {
+      "id": "seed3",
+      "label": "空胜者 3",
+      "ports": [
+        {
+          "id": "empty",
+          "direction": "out",
+          "width": 19,
+          "protocol": "winner"
+        }
+      ],
+      "parent": "column_3",
+      "colorRole": "status"
+    },
+    {
+      "id": "o3",
+      "label": "O3\n接收胜者",
+      "ports": [
+        {
+          "id": "word",
+          "direction": "in",
+          "width": 19,
+          "protocol": "winner"
+        },
+        {
+          "id": "mask",
+          "direction": "out",
+          "width": 4,
+          "protocol": "ack-mask"
+        }
+      ],
+      "colorRole": "interface"
+    },
+    {
+      "id": "i0",
+      "label": "I0\n输入队列",
+      "ports": [
+        {
+          "id": "head",
+          "direction": "out",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "pop",
+          "direction": "in",
+          "width": 1,
+          "protocol": "bit"
+        }
+      ],
+      "colorRole": "storage"
+    },
+    {
+      "id": "tile_0_0",
+      "label": "T[0,0]",
+      "ports": [
+        {
+          "id": "west",
+          "direction": "in",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "north",
+          "direction": "in",
+          "width": 19,
+          "protocol": "winner"
+        },
+        {
+          "id": "east",
+          "direction": "out",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "south",
+          "direction": "out",
+          "width": 19,
+          "protocol": "winner"
+        }
+      ],
+      "parent": "column_0",
+      "colorRole": "compute"
+    },
+    {
+      "id": "tile_0_1",
+      "label": "T[0,1]",
+      "ports": [
+        {
+          "id": "west",
+          "direction": "in",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "north",
+          "direction": "in",
+          "width": 19,
+          "protocol": "winner"
+        },
+        {
+          "id": "east",
+          "direction": "out",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "south",
+          "direction": "out",
+          "width": 19,
+          "protocol": "winner"
+        }
+      ],
+      "parent": "column_1",
+      "colorRole": "compute"
+    },
+    {
+      "id": "tile_0_2",
+      "label": "T[0,2]",
+      "ports": [
+        {
+          "id": "west",
+          "direction": "in",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "north",
+          "direction": "in",
+          "width": 19,
+          "protocol": "winner"
+        },
+        {
+          "id": "east",
+          "direction": "out",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "south",
+          "direction": "out",
+          "width": 19,
+          "protocol": "winner"
+        }
+      ],
+      "parent": "column_2",
+      "colorRole": "compute"
+    },
+    {
+      "id": "tile_0_3",
+      "label": "T[0,3]",
+      "ports": [
+        {
+          "id": "west",
+          "direction": "in",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "north",
+          "direction": "in",
+          "width": 19,
+          "protocol": "winner"
+        },
+        {
+          "id": "south",
+          "direction": "out",
+          "width": 19,
+          "protocol": "winner"
+        }
+      ],
+      "parent": "column_3",
+      "colorRole": "compute"
+    },
+    {
+      "id": "i1",
+      "label": "I1\n输入队列",
+      "ports": [
+        {
+          "id": "head",
+          "direction": "out",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "pop",
+          "direction": "in",
+          "width": 1,
+          "protocol": "bit"
+        }
+      ],
+      "colorRole": "storage"
+    },
+    {
+      "id": "tile_1_0",
+      "label": "T[1,0]",
+      "ports": [
+        {
+          "id": "west",
+          "direction": "in",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "north",
+          "direction": "in",
+          "width": 19,
+          "protocol": "winner"
+        },
+        {
+          "id": "east",
+          "direction": "out",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "south",
+          "direction": "out",
+          "width": 19,
+          "protocol": "winner"
+        }
+      ],
+      "parent": "column_0",
+      "colorRole": "compute"
+    },
+    {
+      "id": "tile_1_1",
+      "label": "T[1,1]",
+      "ports": [
+        {
+          "id": "west",
+          "direction": "in",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "north",
+          "direction": "in",
+          "width": 19,
+          "protocol": "winner"
+        },
+        {
+          "id": "east",
+          "direction": "out",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "south",
+          "direction": "out",
+          "width": 19,
+          "protocol": "winner"
+        }
+      ],
+      "parent": "column_1",
+      "colorRole": "compute",
+      "interface_map": {
+        "west": "tile_1_1_west.offer",
+        "north": "tile_1_1_north.prior",
+        "south": "tile_1_1_south.word",
+        "east": "tile_1_1_east.word"
+      }
+    },
+    {
+      "id": "tile_1_2",
+      "label": "T[1,2]",
+      "ports": [
+        {
+          "id": "west",
+          "direction": "in",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "north",
+          "direction": "in",
+          "width": 19,
+          "protocol": "winner"
+        },
+        {
+          "id": "east",
+          "direction": "out",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "south",
+          "direction": "out",
+          "width": 19,
+          "protocol": "winner"
+        }
+      ],
+      "parent": "column_2",
+      "colorRole": "compute"
+    },
+    {
+      "id": "tile_1_3",
+      "label": "T[1,3]",
+      "ports": [
+        {
+          "id": "west",
+          "direction": "in",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "north",
+          "direction": "in",
+          "width": 19,
+          "protocol": "winner"
+        },
+        {
+          "id": "south",
+          "direction": "out",
+          "width": 19,
+          "protocol": "winner"
+        }
+      ],
+      "parent": "column_3",
+      "colorRole": "compute"
+    },
+    {
+      "id": "i2",
+      "label": "I2\n输入队列",
+      "ports": [
+        {
+          "id": "head",
+          "direction": "out",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "pop",
+          "direction": "in",
+          "width": 1,
+          "protocol": "bit"
+        }
+      ],
+      "colorRole": "storage"
+    },
+    {
+      "id": "tile_2_0",
+      "label": "T[2,0]",
+      "ports": [
+        {
+          "id": "west",
+          "direction": "in",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "north",
+          "direction": "in",
+          "width": 19,
+          "protocol": "winner"
+        },
+        {
+          "id": "east",
+          "direction": "out",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "south",
+          "direction": "out",
+          "width": 19,
+          "protocol": "winner"
+        }
+      ],
+      "parent": "column_0",
+      "colorRole": "compute"
+    },
+    {
+      "id": "tile_2_1",
+      "label": "T[2,1]",
+      "ports": [
+        {
+          "id": "west",
+          "direction": "in",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "north",
+          "direction": "in",
+          "width": 19,
+          "protocol": "winner"
+        },
+        {
+          "id": "east",
+          "direction": "out",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "south",
+          "direction": "out",
+          "width": 19,
+          "protocol": "winner"
+        }
+      ],
+      "parent": "column_1",
+      "colorRole": "compute"
+    },
+    {
+      "id": "tile_2_2",
+      "label": "T[2,2]",
+      "ports": [
+        {
+          "id": "west",
+          "direction": "in",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "north",
+          "direction": "in",
+          "width": 19,
+          "protocol": "winner"
+        },
+        {
+          "id": "east",
+          "direction": "out",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "south",
+          "direction": "out",
+          "width": 19,
+          "protocol": "winner"
+        }
+      ],
+      "parent": "column_2",
+      "colorRole": "compute"
+    },
+    {
+      "id": "tile_2_3",
+      "label": "T[2,3]",
+      "ports": [
+        {
+          "id": "west",
+          "direction": "in",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "north",
+          "direction": "in",
+          "width": 19,
+          "protocol": "winner"
+        },
+        {
+          "id": "south",
+          "direction": "out",
+          "width": 19,
+          "protocol": "winner"
+        }
+      ],
+      "parent": "column_3",
+      "colorRole": "compute"
+    },
+    {
+      "id": "i3",
+      "label": "I3\n输入队列",
+      "ports": [
+        {
+          "id": "head",
+          "direction": "out",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "pop",
+          "direction": "in",
+          "width": 1,
+          "protocol": "bit"
+        }
+      ],
+      "colorRole": "storage"
+    },
+    {
+      "id": "tile_3_0",
+      "label": "T[3,0]",
+      "ports": [
+        {
+          "id": "west",
+          "direction": "in",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "north",
+          "direction": "in",
+          "width": 19,
+          "protocol": "winner"
+        },
+        {
+          "id": "east",
+          "direction": "out",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "south",
+          "direction": "out",
+          "width": 19,
+          "protocol": "winner"
+        }
+      ],
+      "parent": "column_0",
+      "colorRole": "compute"
+    },
+    {
+      "id": "tile_3_1",
+      "label": "T[3,1]",
+      "ports": [
+        {
+          "id": "west",
+          "direction": "in",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "north",
+          "direction": "in",
+          "width": 19,
+          "protocol": "winner"
+        },
+        {
+          "id": "east",
+          "direction": "out",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "south",
+          "direction": "out",
+          "width": 19,
+          "protocol": "winner"
+        }
+      ],
+      "parent": "column_1",
+      "colorRole": "compute"
+    },
+    {
+      "id": "tile_3_2",
+      "label": "T[3,2]",
+      "ports": [
+        {
+          "id": "west",
+          "direction": "in",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "north",
+          "direction": "in",
+          "width": 19,
+          "protocol": "winner"
+        },
+        {
+          "id": "east",
+          "direction": "out",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "south",
+          "direction": "out",
+          "width": 19,
+          "protocol": "winner"
+        }
+      ],
+      "parent": "column_2",
+      "colorRole": "compute"
+    },
+    {
+      "id": "tile_3_3",
+      "label": "T[3,3]",
+      "ports": [
+        {
+          "id": "west",
+          "direction": "in",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "north",
+          "direction": "in",
+          "width": 19,
+          "protocol": "winner"
+        },
+        {
+          "id": "south",
+          "direction": "out",
+          "width": 19,
+          "protocol": "winner"
+        }
+      ],
+      "parent": "column_3",
+      "colorRole": "compute"
+    },
+    {
+      "id": "tile_1_1_west",
+      "label": "W 行输入\nvalid / dst / data",
+      "ports": [
+        {
+          "id": "offer",
+          "direction": "out",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "data",
+          "direction": "out",
+          "width": 16,
+          "protocol": "payload"
+        }
+      ],
+      "parent": "tile_1_1",
+      "colorRole": "interface"
+    },
+    {
+      "id": "tile_1_1_match",
+      "label": "目的比较\nvalid 且 dst = 1",
+      "ports": [
+        {
+          "id": "offer",
+          "direction": "in",
+          "width": 19,
+          "protocol": "offer"
+        },
+        {
+          "id": "hit",
+          "direction": "out",
+          "width": 1,
+          "protocol": "bit"
+        }
+      ],
+      "parent": "tile_1_1",
+      "colorRole": "decision"
+    },
+    {
+      "id": "tile_1_1_candidate",
+      "label": "组装本行候选\n源编号 = 1",
+      "ports": [
+        {
+          "id": "payload",
+          "direction": "in",
+          "width": 16,
+          "protocol": "payload"
+        },
+        {
+          "id": "hit",
+          "direction": "in",
+          "width": 1,
+          "protocol": "bit"
+        },
+        {
+          "id": "word",
+          "direction": "out",
+          "width": 19,
+          "protocol": "winner"
+        }
+      ],
+      "parent": "tile_1_1",
+      "colorRole": "data"
+    },
+    {
+      "id": "tile_1_1_north",
+      "label": "N 上方胜者",
+      "ports": [
+        {
+          "id": "prior",
+          "direction": "out",
+          "width": 19,
+          "protocol": "winner"
+        }
+      ],
+      "parent": "tile_1_1",
+      "colorRole": "interface"
+    },
+    {
+      "id": "tile_1_1_pick",
+      "label": "列选择器\n上方有效优先",
+      "ports": [
+        {
+          "id": "local",
+          "direction": "in",
+          "width": 19,
+          "protocol": "winner"
+        },
+        {
+          "id": "prior",
+          "direction": "in",
+          "width": 19,
+          "protocol": "winner"
+        },
+        {
+          "id": "word",
+          "direction": "out",
+          "width": 19,
+          "protocol": "winner"
+        }
+      ],
+      "parent": "tile_1_1",
+      "colorRole": "control"
+    },
+    {
+      "id": "tile_1_1_south",
+      "label": "S 下方胜者",
+      "ports": [
+        {
+          "id": "word",
+          "direction": "in",
+          "width": 19,
+          "protocol": "winner"
+        }
+      ],
+      "parent": "tile_1_1",
+      "colorRole": "interface"
+    },
+    {
+      "id": "tile_1_1_east",
+      "label": "E 行输出\n原样传递",
+      "ports": [
+        {
+          "id": "word",
+          "direction": "in",
+          "width": 19,
+          "protocol": "offer"
+        }
+      ],
+      "parent": "tile_1_1",
+      "colorRole": "interface"
+    },
+    {
+      "id": "returns",
+      "label": "确认归并树",
+      "ports": []
+    },
+    {
+      "id": "acksplit",
+      "label": "按行取位\nack[r] → pop[r]",
+      "ports": [
+        {
+          "id": "all",
+          "direction": "in",
+          "width": 4,
+          "protocol": "ack-mask"
+        },
+        {
+          "id": "r0",
+          "direction": "out",
+          "width": 1,
+          "protocol": "bit"
+        },
+        {
+          "id": "r1",
+          "direction": "out",
+          "width": 1,
+          "protocol": "bit"
+        },
+        {
+          "id": "r2",
+          "direction": "out",
+          "width": 1,
+          "protocol": "bit"
+        },
+        {
+          "id": "r3",
+          "direction": "out",
+          "width": 1,
+          "protocol": "bit"
+        }
+      ],
+      "parent": "returns",
+      "colorRole": "control"
+    },
+    {
+      "id": "or_0_0",
+      "label": "按位 OR",
+      "ports": [
+        {
+          "id": "l",
+          "direction": "in",
+          "width": 4,
+          "protocol": "ack-mask"
+        },
+        {
+          "id": "r",
+          "direction": "in",
+          "width": 4,
+          "protocol": "ack-mask"
+        },
+        {
+          "id": "mask",
+          "direction": "out",
+          "width": 4,
+          "protocol": "ack-mask"
+        }
+      ],
+      "parent": "returns",
+      "colorRole": "compute"
+    },
+    {
+      "id": "or_0_1",
+      "label": "按位 OR",
+      "ports": [
+        {
+          "id": "l",
+          "direction": "in",
+          "width": 4,
+          "protocol": "ack-mask"
+        },
+        {
+          "id": "r",
+          "direction": "in",
+          "width": 4,
+          "protocol": "ack-mask"
+        },
+        {
+          "id": "mask",
+          "direction": "out",
+          "width": 4,
+          "protocol": "ack-mask"
+        }
+      ],
+      "parent": "returns",
+      "colorRole": "compute"
+    },
+    {
+      "id": "or_1_0",
+      "label": "按位 OR",
+      "ports": [
+        {
+          "id": "l",
+          "direction": "in",
+          "width": 4,
+          "protocol": "ack-mask"
+        },
+        {
+          "id": "r",
+          "direction": "in",
+          "width": 4,
+          "protocol": "ack-mask"
+        },
+        {
+          "id": "mask",
+          "direction": "out",
+          "width": 4,
+          "protocol": "ack-mask"
+        }
+      ],
+      "parent": "returns",
+      "colorRole": "compute"
+    }
+  ],
+  "edges": [
+    {
+      "id": "row_0_0",
+      "source": "i0.head",
+      "target": "tile_0_0.west",
+      "label": "R0",
+      "kind": "data"
+    },
+    {
+      "id": "north_0_0",
+      "source": "seed0.empty",
+      "target": "tile_0_0.north",
+      "label": "W0",
+      "kind": "data"
+    },
+    {
+      "id": "row_0_1",
+      "source": "tile_0_0.east",
+      "target": "tile_0_1.west",
+      "label": "R0",
+      "kind": "data"
+    },
+    {
+      "id": "north_0_1",
+      "source": "seed1.empty",
+      "target": "tile_0_1.north",
+      "label": "W1",
+      "kind": "data"
+    },
+    {
+      "id": "row_0_2",
+      "source": "tile_0_1.east",
+      "target": "tile_0_2.west",
+      "label": "R0",
+      "kind": "data"
+    },
+    {
+      "id": "north_0_2",
+      "source": "seed2.empty",
+      "target": "tile_0_2.north",
+      "label": "W2",
+      "kind": "data"
+    },
+    {
+      "id": "row_0_3",
+      "source": "tile_0_2.east",
+      "target": "tile_0_3.west",
+      "label": "R0",
+      "kind": "data"
+    },
+    {
+      "id": "north_0_3",
+      "source": "seed3.empty",
+      "target": "tile_0_3.north",
+      "label": "W3",
+      "kind": "data"
+    },
+    {
+      "id": "row_1_0",
+      "source": "i1.head",
+      "target": "tile_1_0.west",
+      "label": "R1",
+      "kind": "data"
+    },
+    {
+      "id": "north_1_0",
+      "source": "tile_0_0.south",
+      "target": "tile_1_0.north",
+      "label": "W0",
+      "kind": "data"
+    },
+    {
+      "id": "row_1_1",
+      "source": "tile_1_0.east",
+      "target": "tile_1_1.west",
+      "label": "R1",
+      "kind": "data"
+    },
+    {
+      "id": "north_1_1",
+      "source": "tile_0_1.south",
+      "target": "tile_1_1.north",
+      "label": "W1",
+      "kind": "data"
+    },
+    {
+      "id": "row_1_2",
+      "source": "tile_1_1.east",
+      "target": "tile_1_2.west",
+      "label": "R1",
+      "kind": "data"
+    },
+    {
+      "id": "north_1_2",
+      "source": "tile_0_2.south",
+      "target": "tile_1_2.north",
+      "label": "W2",
+      "kind": "data"
+    },
+    {
+      "id": "row_1_3",
+      "source": "tile_1_2.east",
+      "target": "tile_1_3.west",
+      "label": "R1",
+      "kind": "data"
+    },
+    {
+      "id": "north_1_3",
+      "source": "tile_0_3.south",
+      "target": "tile_1_3.north",
+      "label": "W3",
+      "kind": "data"
+    },
+    {
+      "id": "row_2_0",
+      "source": "i2.head",
+      "target": "tile_2_0.west",
+      "label": "R2",
+      "kind": "data"
+    },
+    {
+      "id": "north_2_0",
+      "source": "tile_1_0.south",
+      "target": "tile_2_0.north",
+      "label": "W0",
+      "kind": "data"
+    },
+    {
+      "id": "row_2_1",
+      "source": "tile_2_0.east",
+      "target": "tile_2_1.west",
+      "label": "R2",
+      "kind": "data"
+    },
+    {
+      "id": "north_2_1",
+      "source": "tile_1_1.south",
+      "target": "tile_2_1.north",
+      "label": "W1",
+      "kind": "data"
+    },
+    {
+      "id": "row_2_2",
+      "source": "tile_2_1.east",
+      "target": "tile_2_2.west",
+      "label": "R2",
+      "kind": "data"
+    },
+    {
+      "id": "north_2_2",
+      "source": "tile_1_2.south",
+      "target": "tile_2_2.north",
+      "label": "W2",
+      "kind": "data"
+    },
+    {
+      "id": "row_2_3",
+      "source": "tile_2_2.east",
+      "target": "tile_2_3.west",
+      "label": "R2",
+      "kind": "data"
+    },
+    {
+      "id": "north_2_3",
+      "source": "tile_1_3.south",
+      "target": "tile_2_3.north",
+      "label": "W3",
+      "kind": "data"
+    },
+    {
+      "id": "row_3_0",
+      "source": "i3.head",
+      "target": "tile_3_0.west",
+      "label": "R3",
+      "kind": "data"
+    },
+    {
+      "id": "north_3_0",
+      "source": "tile_2_0.south",
+      "target": "tile_3_0.north",
+      "label": "W0",
+      "kind": "data"
+    },
+    {
+      "id": "row_3_1",
+      "source": "tile_3_0.east",
+      "target": "tile_3_1.west",
+      "label": "R3",
+      "kind": "data"
+    },
+    {
+      "id": "north_3_1",
+      "source": "tile_2_1.south",
+      "target": "tile_3_1.north",
+      "label": "W1",
+      "kind": "data"
+    },
+    {
+      "id": "row_3_2",
+      "source": "tile_3_1.east",
+      "target": "tile_3_2.west",
+      "label": "R3",
+      "kind": "data"
+    },
+    {
+      "id": "north_3_2",
+      "source": "tile_2_2.south",
+      "target": "tile_3_2.north",
+      "label": "W2",
+      "kind": "data"
+    },
+    {
+      "id": "row_3_3",
+      "source": "tile_3_2.east",
+      "target": "tile_3_3.west",
+      "label": "R3",
+      "kind": "data"
+    },
+    {
+      "id": "north_3_3",
+      "source": "tile_2_3.south",
+      "target": "tile_3_3.north",
+      "label": "W3",
+      "kind": "data"
+    },
+    {
+      "id": "out_0",
+      "source": "tile_3_0.south",
+      "target": "o0.word",
+      "label": "W0",
+      "kind": "data"
+    },
+    {
+      "id": "out_1",
+      "source": "tile_3_1.south",
+      "target": "o1.word",
+      "label": "W1",
+      "kind": "data"
+    },
+    {
+      "id": "out_2",
+      "source": "tile_3_2.south",
+      "target": "o2.word",
+      "label": "W2",
+      "kind": "data"
+    },
+    {
+      "id": "out_3",
+      "source": "tile_3_3.south",
+      "target": "o3.word",
+      "label": "W3",
+      "kind": "data"
+    },
+    {
+      "id": "local_decode",
+      "source": "tile_1_1_west.offer",
+      "target": "tile_1_1_match.offer",
+      "label": "R",
+      "kind": "data"
+    },
+    {
+      "id": "local_data",
+      "source": "tile_1_1_west.data",
+      "target": "tile_1_1_candidate.payload",
+      "label": "data",
+      "kind": "data"
+    },
+    {
+      "id": "local_hit",
+      "source": "tile_1_1_match.hit",
+      "target": "tile_1_1_candidate.hit",
+      "label": "命中",
+      "kind": "data"
+    },
+    {
+      "id": "local_candidate",
+      "source": "tile_1_1_candidate.word",
+      "target": "tile_1_1_pick.local",
+      "label": "候选",
+      "kind": "data"
+    },
+    {
+      "id": "local_prior",
+      "source": "tile_1_1_north.prior",
+      "target": "tile_1_1_pick.prior",
+      "label": "上方胜者",
+      "kind": "data"
+    },
+    {
+      "id": "local_winner",
+      "source": "tile_1_1_pick.word",
+      "target": "tile_1_1_south.word",
+      "label": "W",
+      "kind": "data"
+    },
+    {
+      "id": "local_east",
+      "source": "tile_1_1_west.offer",
+      "target": "tile_1_1_east.word",
+      "label": "R",
+      "kind": "data"
+    },
+    {
+      "id": "ack_or_0_0_l",
+      "source": "o0.mask",
+      "target": "or_0_0.l",
+      "label": "M0",
+      "kind": "control"
+    },
+    {
+      "id": "ack_or_0_0_r",
+      "source": "o1.mask",
+      "target": "or_0_0.r",
+      "label": "M1",
+      "kind": "control"
+    },
+    {
+      "id": "ack_or_0_1_l",
+      "source": "o2.mask",
+      "target": "or_0_1.l",
+      "label": "M2",
+      "kind": "control"
+    },
+    {
+      "id": "ack_or_0_1_r",
+      "source": "o3.mask",
+      "target": "or_0_1.r",
+      "label": "M3",
+      "kind": "control"
+    },
+    {
+      "id": "ack_or_1_0_l",
+      "source": "or_0_0.mask",
+      "target": "or_1_0.l",
+      "label": "掩码",
+      "kind": "control"
+    },
+    {
+      "id": "ack_or_1_0_r",
+      "source": "or_0_1.mask",
+      "target": "or_1_0.r",
+      "label": "掩码",
+      "kind": "control"
+    },
+    {
+      "id": "ack_root",
+      "source": "or_1_0.mask",
+      "target": "acksplit.all",
+      "label": "ack",
+      "kind": "control"
+    },
+    {
+      "id": "pop_0",
+      "source": "acksplit.r0",
+      "target": "i0.pop",
+      "label": "bit 0",
+      "kind": "feedback"
+    },
+    {
+      "id": "pop_1",
+      "source": "acksplit.r1",
+      "target": "i1.pop",
+      "label": "bit 1",
+      "kind": "feedback"
+    },
+    {
+      "id": "pop_2",
+      "source": "acksplit.r2",
+      "target": "i2.pop",
+      "label": "bit 2",
+      "kind": "feedback"
+    },
+    {
+      "id": "pop_3",
+      "source": "acksplit.r3",
+      "target": "i3.pop",
+      "label": "bit 3",
+      "kind": "feedback"
+    }
+  ],
+  "views": [
+    {
+      "id": "matrix",
+      "title": "多个输入如何在同一周期选择不同出口？",
+      "width": 955,
+      "height": 638,
+      "boxes": [
+        {
+          "node": "fabric",
+          "x": 184,
+          "y": 23,
+          "w": 677,
+          "h": 496
+        },
+        {
+          "node": "seed0",
+          "x": 256,
+          "y": 79,
+          "w": 82,
+          "h": 34
+        },
+        {
+          "node": "o0",
+          "x": 250,
+          "y": 574,
+          "w": 94,
+          "h": 50
+        },
+        {
+          "node": "seed1",
+          "x": 418,
+          "y": 79,
+          "w": 82,
+          "h": 34
+        },
+        {
+          "node": "o1",
+          "x": 412,
+          "y": 574,
+          "w": 94,
+          "h": 50
+        },
+        {
+          "node": "seed2",
+          "x": 580,
+          "y": 79,
+          "w": 82,
+          "h": 34
+        },
+        {
+          "node": "o2",
+          "x": 574,
+          "y": 574,
+          "w": 94,
+          "h": 50
+        },
+        {
+          "node": "seed3",
+          "x": 742,
+          "y": 79,
+          "w": 82,
+          "h": 34
+        },
+        {
+          "node": "o3",
+          "x": 736,
+          "y": 574,
+          "w": 94,
+          "h": 50
+        },
+        {
+          "node": "i0",
+          "x": 30,
+          "y": 162,
+          "w": 96,
+          "h": 50
+        },
+        {
+          "node": "tile_0_0",
+          "x": 256,
+          "y": 164,
+          "w": 82,
+          "h": 46
+        },
+        {
+          "node": "tile_0_1",
+          "x": 418,
+          "y": 164,
+          "w": 82,
+          "h": 46
+        },
+        {
+          "node": "tile_0_2",
+          "x": 580,
+          "y": 164,
+          "w": 82,
+          "h": 46
+        },
+        {
+          "node": "tile_0_3",
+          "x": 742,
+          "y": 164,
+          "w": 82,
+          "h": 46
+        },
+        {
+          "node": "i1",
+          "x": 30,
+          "y": 258,
+          "w": 96,
+          "h": 50
+        },
+        {
+          "node": "tile_1_0",
+          "x": 256,
+          "y": 260,
+          "w": 82,
+          "h": 46
+        },
+        {
+          "node": "tile_1_1",
+          "x": 418,
+          "y": 260,
+          "w": 82,
+          "h": 46
+        },
+        {
+          "node": "tile_1_2",
+          "x": 580,
+          "y": 260,
+          "w": 82,
+          "h": 46
+        },
+        {
+          "node": "tile_1_3",
+          "x": 742,
+          "y": 260,
+          "w": 82,
+          "h": 46
+        },
+        {
+          "node": "i2",
+          "x": 30,
+          "y": 354,
+          "w": 96,
+          "h": 50
+        },
+        {
+          "node": "tile_2_0",
+          "x": 256,
+          "y": 356,
+          "w": 82,
+          "h": 46
+        },
+        {
+          "node": "tile_2_1",
+          "x": 418,
+          "y": 356,
+          "w": 82,
+          "h": 46
+        },
+        {
+          "node": "tile_2_2",
+          "x": 580,
+          "y": 356,
+          "w": 82,
+          "h": 46
+        },
+        {
+          "node": "tile_2_3",
+          "x": 742,
+          "y": 356,
+          "w": 82,
+          "h": 46
+        },
+        {
+          "node": "i3",
+          "x": 30,
+          "y": 450,
+          "w": 96,
+          "h": 50
+        },
+        {
+          "node": "tile_3_0",
+          "x": 256,
+          "y": 452,
+          "w": 82,
+          "h": 46
+        },
+        {
+          "node": "tile_3_1",
+          "x": 418,
+          "y": 452,
+          "w": 82,
+          "h": 46
+        },
+        {
+          "node": "tile_3_2",
+          "x": 580,
+          "y": 452,
+          "w": 82,
+          "h": 46
+        },
+        {
+          "node": "tile_3_3",
+          "x": 742,
+          "y": 452,
+          "w": 82,
+          "h": 46
+        }
+      ],
+      "links": [
+        {
+          "edge": "row_0_0",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 213,
+          "labelY": 174.0
+        },
+        {
+          "edge": "north_0_0",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 320.0,
+          "labelY": 138.5
+        },
+        {
+          "edge": "row_0_1",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 378.0,
+          "labelY": 174.0
+        },
+        {
+          "edge": "north_0_1",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 482.0,
+          "labelY": 138.5
+        },
+        {
+          "edge": "row_0_2",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 540.0,
+          "labelY": 174.0
+        },
+        {
+          "edge": "north_0_2",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 644.0,
+          "labelY": 138.5
+        },
+        {
+          "edge": "row_0_3",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 702.0,
+          "labelY": 174.0
+        },
+        {
+          "edge": "north_0_3",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 806.0,
+          "labelY": 138.5
+        },
+        {
+          "edge": "row_1_0",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 213,
+          "labelY": 270.0
+        },
+        {
+          "edge": "north_1_0",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 320.0,
+          "labelY": 235.0
+        },
+        {
+          "edge": "row_1_1",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 378.0,
+          "labelY": 270.0
+        },
+        {
+          "edge": "north_1_1",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 482.0,
+          "labelY": 235.0
+        },
+        {
+          "edge": "row_1_2",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 540.0,
+          "labelY": 270.0
+        },
+        {
+          "edge": "north_1_2",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 644.0,
+          "labelY": 235.0
+        },
+        {
+          "edge": "row_1_3",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 702.0,
+          "labelY": 270.0
+        },
+        {
+          "edge": "north_1_3",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 806.0,
+          "labelY": 235.0
+        },
+        {
+          "edge": "row_2_0",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 213,
+          "labelY": 366.0
+        },
+        {
+          "edge": "north_2_0",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 320.0,
+          "labelY": 331.0
+        },
+        {
+          "edge": "row_2_1",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 378.0,
+          "labelY": 366.0
+        },
+        {
+          "edge": "north_2_1",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 482.0,
+          "labelY": 331.0
+        },
+        {
+          "edge": "row_2_2",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 540.0,
+          "labelY": 366.0
+        },
+        {
+          "edge": "north_2_2",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 644.0,
+          "labelY": 331.0
+        },
+        {
+          "edge": "row_2_3",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 702.0,
+          "labelY": 366.0
+        },
+        {
+          "edge": "north_2_3",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 806.0,
+          "labelY": 331.0
+        },
+        {
+          "edge": "row_3_0",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 213,
+          "labelY": 462.0
+        },
+        {
+          "edge": "north_3_0",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 320.0,
+          "labelY": 427.0
+        },
+        {
+          "edge": "row_3_1",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 378.0,
+          "labelY": 462.0
+        },
+        {
+          "edge": "north_3_1",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 482.0,
+          "labelY": 427.0
+        },
+        {
+          "edge": "row_3_2",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 540.0,
+          "labelY": 462.0
+        },
+        {
+          "edge": "north_3_2",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 644.0,
+          "labelY": 427.0
+        },
+        {
+          "edge": "row_3_3",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 702.0,
+          "labelY": 462.0
+        },
+        {
+          "edge": "north_3_3",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 806.0,
+          "labelY": 427.0
+        },
+        {
+          "edge": "out_0",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 320.0,
+          "labelY": 552
+        },
+        {
+          "edge": "out_1",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 482.0,
+          "labelY": 552
+        },
+        {
+          "edge": "out_2",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 644.0,
+          "labelY": 552
+        },
+        {
+          "edge": "out_3",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 806.0,
+          "labelY": 552
+        }
+      ],
+      "explanation": {
+        "question": "多个输入如何在同一周期选择不同出口？",
+        "steps": [
+          {
+            "text": "I1 的队首带目标列编号，从第 0 列送至第 1 列；其它列也看见同一个队首。",
+            "edges": [
+              "row_1_0",
+              "row_1_1"
+            ]
+          },
+          {
+            "text": "第 1 列从空胜者开始，自上而下保留首个有效且命中的输入。",
+            "edges": [
+              "north_0_1",
+              "north_1_1",
+              "north_2_1",
+              "north_3_1"
+            ]
+          },
+          {
+            "text": "O1 接收最终胜者及其源编号；返回确认见最后一页。",
+            "edges": [
+              "out_1"
+            ]
+          }
+        ],
+        "boundary": "R 携带 valid、目标列和载荷，W 携带 valid、胜者行号和载荷；行列均为同一时钟域内的组合通路。"
+      }
+    },
+    {
+      "id": "column",
+      "title": "多个输入争用 O1 时，谁能通过？",
+      "width": 856,
+      "height": 597,
+      "boxes": [
+        {
+          "node": "column_1",
+          "x": 391,
+          "y": 16,
+          "w": 440,
+          "h": 461
+        },
+        {
+          "node": "seed1",
+          "x": 512,
+          "y": 67,
+          "w": 122,
+          "h": 37
+        },
+        {
+          "node": "tile_0_0",
+          "x": 85,
+          "y": 146,
+          "w": 123,
+          "h": 44
+        },
+        {
+          "node": "tile_0_1",
+          "x": 512,
+          "y": 146,
+          "w": 122,
+          "h": 44
+        },
+        {
+          "node": "tile_1_0",
+          "x": 85,
+          "y": 235,
+          "w": 123,
+          "h": 44
+        },
+        {
+          "node": "tile_1_1",
+          "x": 512,
+          "y": 235,
+          "w": 122,
+          "h": 44
+        },
+        {
+          "node": "tile_2_0",
+          "x": 85,
+          "y": 324,
+          "w": 123,
+          "h": 44
+        },
+        {
+          "node": "tile_2_1",
+          "x": 512,
+          "y": 324,
+          "w": 122,
+          "h": 44
+        },
+        {
+          "node": "tile_3_0",
+          "x": 85,
+          "y": 413,
+          "w": 123,
+          "h": 44
+        },
+        {
+          "node": "tile_3_1",
+          "x": 512,
+          "y": 413,
+          "w": 122,
+          "h": 44
+        },
+        {
+          "node": "o1",
+          "x": 512,
+          "y": 521,
+          "w": 122,
+          "h": 50
+        }
+      ],
+      "links": [
+        {
+          "edge": "row_0_1",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 304,
+          "labelY": 154
+        },
+        {
+          "edge": "north_0_1",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 604,
+          "labelY": 127
+        },
+        {
+          "edge": "row_1_1",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 304,
+          "labelY": 243
+        },
+        {
+          "edge": "north_1_1",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 604,
+          "labelY": 216
+        },
+        {
+          "edge": "row_2_1",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 304,
+          "labelY": 332
+        },
+        {
+          "edge": "north_2_1",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 604,
+          "labelY": 305
+        },
+        {
+          "edge": "row_3_1",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 304,
+          "labelY": 421
+        },
+        {
+          "edge": "north_3_1",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 604,
+          "labelY": 394
+        },
+        {
+          "edge": "out_1",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 604,
+          "labelY": 491
+        }
+      ],
+      "explanation": {
+        "question": "多个输入争用 O1 时，谁能通过？",
+        "steps": [
+          {
+            "text": "每行把队首送至 T[r,1]，该单元比较目的地址与常数 1。",
+            "edges": [
+              "row_0_1",
+              "row_1_1",
+              "row_2_1",
+              "row_3_1"
+            ]
+          },
+          {
+            "text": "上方已选出有效记录时，本行只向下传递它。只有上方无胜者时，本行的有效命中才能接管。",
+            "edges": [
+              "north_0_1",
+              "north_1_1",
+              "north_2_1",
+              "north_3_1"
+            ]
+          },
+          {
+            "text": "若 I0、I1 同周期都请求 O1，下方单元保留 I0。I1 继续保持队首；固定优先级允许饥饿。",
+            "edges": [
+              "out_1"
+            ]
+          }
+        ],
+        "boundary": "本页只展开一个出口；其它出口有各自的列选择链。R 为 valid、dst 与载荷，W 为 valid、源编号与载荷。"
+      }
+    },
+    {
+      "id": "tile",
+      "title": "T[1,1] 怎样比较目标列并保留高优先级输入？",
+      "width": 944,
+      "height": 510,
+      "boxes": [
+        {
+          "node": "tile_1_1",
+          "x": 22,
+          "y": 20,
+          "w": 900,
+          "h": 465
+        },
+        {
+          "node": "tile_1_1_west",
+          "x": 60,
+          "y": 192,
+          "w": 153,
+          "h": 60
+        },
+        {
+          "node": "tile_1_1_match",
+          "x": 317,
+          "y": 99,
+          "w": 156,
+          "h": 62
+        },
+        {
+          "node": "tile_1_1_candidate",
+          "x": 318,
+          "y": 286,
+          "w": 155,
+          "h": 68
+        },
+        {
+          "node": "tile_1_1_north",
+          "x": 550,
+          "y": 99,
+          "w": 161,
+          "h": 62
+        },
+        {
+          "node": "tile_1_1_pick",
+          "x": 550,
+          "y": 286,
+          "w": 161,
+          "h": 68
+        },
+        {
+          "node": "tile_1_1_south",
+          "x": 785,
+          "y": 286,
+          "w": 110,
+          "h": 68
+        },
+        {
+          "node": "tile_1_1_east",
+          "x": 60,
+          "y": 386,
+          "w": 153,
+          "h": 57
+        }
+      ],
+      "links": [
+        {
+          "edge": "local_decode",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 258,
+          "labelY": 115,
+          "points": [
+            [
+              258,
+              222
+            ],
+            [
+              258,
+              130
+            ]
+          ]
+        },
+        {
+          "edge": "local_data",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 263,
+          "labelY": 306,
+          "fromPos": 0.82,
+          "points": [
+            [
+              285,
+              241.2
+            ],
+            [
+              285,
+              320
+            ]
+          ]
+        },
+        {
+          "edge": "local_hit",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 428,
+          "labelY": 224
+        },
+        {
+          "edge": "local_candidate",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 510,
+          "labelY": 304
+        },
+        {
+          "edge": "local_prior",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 671,
+          "labelY": 223
+        },
+        {
+          "edge": "local_winner",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 748,
+          "labelY": 306
+        },
+        {
+          "edge": "local_east",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 157,
+          "labelY": 321
+        }
+      ],
+      "explanation": {
+        "question": "T[1,1] 怎样比较目标列并保留高优先级输入？",
+        "steps": [
+          {
+            "text": "行接口给出 valid、dst 和载荷；比较器检查 valid 且 dst=1。",
+            "edges": [
+              "local_decode"
+            ]
+          },
+          {
+            "text": "命中位与载荷组成候选记录，其源编号硬连为 1。",
+            "edges": [
+              "local_hit",
+              "local_data"
+            ]
+          },
+          {
+            "text": "列选择器优先采用有效的上方记录，否则采用本格候选。两者均无效时，输出也无效。",
+            "edges": [
+              "local_prior",
+              "local_candidate",
+              "local_winner"
+            ]
+          }
+        ],
+        "boundary": "端口 W、N、S 对应矩阵页本格的 west、north、south。E 在最后一列省略；其它列向右原样传递队首。"
+      }
+    },
+    {
+      "id": "ack-tree",
+      "title": "出口接收后，哪些输入可以弹出队首？",
+      "width": 956,
+      "height": 536,
+      "boxes": [
+        {
+          "node": "o0",
+          "x": 103.5,
+          "y": 27,
+          "w": 104,
+          "h": 46
+        },
+        {
+          "node": "o1",
+          "x": 318.5,
+          "y": 27,
+          "w": 104,
+          "h": 46
+        },
+        {
+          "node": "o2",
+          "x": 533.5,
+          "y": 27,
+          "w": 104,
+          "h": 46
+        },
+        {
+          "node": "o3",
+          "x": 748.5,
+          "y": 27,
+          "w": 104,
+          "h": 46
+        },
+        {
+          "node": "returns",
+          "x": 19,
+          "y": 96,
+          "w": 918,
+          "h": 304
+        },
+        {
+          "node": "or_0_0",
+          "x": 210.0,
+          "y": 157,
+          "w": 106,
+          "h": 38
+        },
+        {
+          "node": "or_0_1",
+          "x": 640.0,
+          "y": 157,
+          "w": 106,
+          "h": 38
+        },
+        {
+          "node": "or_1_0",
+          "x": 425.0,
+          "y": 239,
+          "w": 106,
+          "h": 38
+        },
+        {
+          "node": "acksplit",
+          "x": 390.0,
+          "y": 321,
+          "w": 176,
+          "h": 56
+        },
+        {
+          "node": "i0",
+          "x": 104.75,
+          "y": 470,
+          "w": 94,
+          "h": 48
+        },
+        {
+          "node": "i1",
+          "x": 322.25,
+          "y": 470,
+          "w": 94,
+          "h": 48
+        },
+        {
+          "node": "i2",
+          "x": 539.75,
+          "y": 470,
+          "w": 94,
+          "h": 48
+        },
+        {
+          "node": "i3",
+          "x": 757.25,
+          "y": 470,
+          "w": 94,
+          "h": 48
+        }
+      ],
+      "links": [
+        {
+          "edge": "ack_or_0_0_l",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 175.5,
+          "labelY": 106.0,
+          "toPos": 0.2,
+          "points": [
+            [
+              155.5,
+              139
+            ],
+            [
+              231.2,
+              139
+            ]
+          ]
+        },
+        {
+          "edge": "ack_or_0_0_r",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 390.5,
+          "labelY": 106.0,
+          "toPos": 0.8,
+          "points": [
+            [
+              370.5,
+              139
+            ],
+            [
+              294.8,
+              139
+            ]
+          ]
+        },
+        {
+          "edge": "ack_or_0_1_l",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 605.5,
+          "labelY": 106.0,
+          "toPos": 0.2,
+          "points": [
+            [
+              585.5,
+              139
+            ],
+            [
+              661.2,
+              139
+            ]
+          ]
+        },
+        {
+          "edge": "ack_or_0_1_r",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 820.5,
+          "labelY": 106.0,
+          "toPos": 0.8,
+          "points": [
+            [
+              800.5,
+              139
+            ],
+            [
+              724.8,
+              139
+            ]
+          ]
+        },
+        {
+          "edge": "ack_or_1_0_l",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 283.0,
+          "labelY": 208.0,
+          "toPos": 0.2,
+          "points": [
+            [
+              263.0,
+              221
+            ],
+            [
+              446.2,
+              221
+            ]
+          ]
+        },
+        {
+          "edge": "ack_or_1_0_r",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 713.0,
+          "labelY": 208.0,
+          "toPos": 0.8,
+          "points": [
+            [
+              693.0,
+              221
+            ],
+            [
+              509.8,
+              221
+            ]
+          ]
+        },
+        {
+          "edge": "ack_root",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 506.0,
+          "labelY": 299
+        },
+        {
+          "edge": "pop_0",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 183.75,
+          "labelY": 452,
+          "fromPos": 0.125,
+          "points": [
+            [
+              412.0,
+              425.0
+            ],
+            [
+              151.75,
+              425.0
+            ]
+          ]
+        },
+        {
+          "edge": "pop_1",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 401.25,
+          "labelY": 452,
+          "fromPos": 0.375,
+          "points": [
+            [
+              456.0,
+              435.0
+            ],
+            [
+              369.25,
+              435.0
+            ]
+          ]
+        },
+        {
+          "edge": "pop_2",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 618.75,
+          "labelY": 452,
+          "fromPos": 0.625,
+          "points": [
+            [
+              500.0,
+              435.0
+            ],
+            [
+              586.75,
+              435.0
+            ]
+          ]
+        },
+        {
+          "edge": "pop_3",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "labelX": 836.25,
+          "labelY": 452,
+          "fromPos": 0.875,
+          "points": [
+            [
+              544.0,
+              425.0
+            ],
+            [
+              804.25,
+              425.0
+            ]
+          ]
+        }
+      ],
+      "explanation": {
+        "question": "出口接收后，哪些输入可以弹出队首？",
+        "steps": [
+          {
+            "text": "O[j] 收到有效胜者时，仅令掩码 Mj 的源编号位为 1。无有效胜者时整条掩码为 0。",
+            "edges": [
+              "ack_or_0_0_l",
+              "ack_or_0_0_r",
+              "ack_or_0_1_l",
+              "ack_or_0_1_r"
+            ]
+          },
+          {
+            "text": "各级对两条掩码逐位取或，未配对的支路直接进入上一级。根掩码保留所有成功输入。",
+            "edges": [
+              "ack_or_1_0_l",
+              "ack_or_1_0_r",
+              "ack_root"
+            ]
+          },
+          {
+            "text": "第 r 位为 1 时 I[r] 在时钟沿出队；为 0 时保留数据、有效位和目的地址，再参与下一周期。",
+            "edges": [
+              "pop_0",
+              "pop_1",
+              "pop_2",
+              "pop_3"
+            ]
+          }
+        ],
+        "boundary": "每个输入每周期仅提出一个目的地址，每个出口每周期接收一个胜者；因此同一输入不会被两个出口同时确认。"
+      }
+    }
+  ]
+}

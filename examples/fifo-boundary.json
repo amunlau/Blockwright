@@ -1,0 +1,23 @@
+{
+  "title": "弹性 FIFO 在满队列上怎样同拍读写",
+  "assumptions": "单时钟寄存器阵列，4 槽 × 8 位，首字直通，无空队列旁路。每一列的 E 标记为上升沿，数据字以十六进制表示。",
+  "reading": "图 (a) 从输出端反推输入许可。下游能取队首时，本沿即使已满也能接收一个新字，计数同时加一减一。图 (b) 放大 E6。E5 上游被阻塞并保持 E4，E6 沿前读到槽 0 旧值 A0，沿后槽 0 才被写成 E4，两个指针一同推进，队首变成 B1。图 (c) 可核对从 A0 到 E4 的出队次序，E10 接受最后一个字，E11 空读不改变状态。条件与波形来自本例的理想寄存器设计。替换为同步 RAM 时须另行实现所需的读延迟与同址读写行为。",
+  "depth": 4,
+  "bits": 8,
+  "focus_edge": 6,
+  "cycles": [
+    {"reset": true, "write": null, "read_ready": false},
+    {"write": 160, "read_ready": true},
+    {"write": 177, "read_ready": false},
+    {"write": 194, "read_ready": false},
+    {"write": 211, "read_ready": false},
+    {"write": 228, "read_ready": false},
+    {"write": 228, "read_ready": true},
+    {"write": null, "read_ready": true},
+    {"write": null, "read_ready": true},
+    {"write": null, "read_ready": true},
+    {"write": null, "read_ready": true},
+    {"write": null, "read_ready": true}
+  ],
+  "expected_reads": [160, 177, 194, 211, 228]
+}

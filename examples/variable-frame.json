@@ -1,0 +1,29 @@
+{
+  "title": "采样记录帧：可选时间戳与变长记录区",
+  "assumptions": "原创教学帧。所有长度以 8 位字节计，无填充与字节转义。HDR8 为逐字节异或，SUM16 为字节和模 65536。",
+  "reading": "从第一行左端开始，每行末端续接下一行左端。先读 FLAGS、N 和 L，再由这三个值确定中间一行的实际长度。绿色括号核对短头部的异或范围，棕色括号从 FLAGS 跨到 SEQ，包含已发送的 HDR8、可选时间戳、记录和载荷。同步字、SUM16 本身及尾标记均在 SUM16 的范围外。图中位置和算法来自原创教学假设，实例只核对线长与覆盖偏移。",
+  "bitOrder": "msb-first",
+  "byteOrder": "big-endian",
+  "fields": [
+    {"id":"SYNC", "label":"同步字", "bytes":2},
+    {"id":"FLAGS", "label":"标志", "bytes":1},
+    {"id":"N", "label":"记录数", "bytes":1},
+    {"id":"L", "label":"载荷长度", "bytes":1},
+    {"id":"HDR8", "label":"头部异或", "bytes":1},
+    {"id":"STAMP", "label":"可选时间戳", "bytes":2, "optional":{"field":"FLAGS","bit":0,"equals":1,"symbol":"T"}},
+    {"id":"REC", "label":"重复采样记录", "bytes":3, "repeat":{"field":"N","min":0,"max":15}},
+    {"id":"DATA", "label":"附加载荷", "bytesFrom":{"field":"L","min":0,"max":64}},
+    {"id":"SEQ", "label":"序列号", "bytes":2},
+    {"id":"SUM16", "label":"帧校验和", "bytes":2},
+    {"id":"EOF", "label":"尾标记", "bytes":1}
+  ],
+  "rows": [["SYNC","FLAGS","N","L","HDR8"], ["STAMP","REC","DATA"], ["SEQ","SUM16","EOF"]],
+  "coverage": [
+    {"id":"header", "label":"头部异或", "first":"FLAGS", "last":"L", "storesIn":"HDR8"},
+    {"id":"body", "label":"帧校验和", "first":"FLAGS", "last":"SEQ", "storesIn":"SUM16"}
+  ],
+  "instances": [
+    {"values":{"FLAGS":0,"N":0,"L":0}, "totalBytes":11, "ranges":{"header":[2,5],"body":[2,8]}},
+    {"values":{"FLAGS":1,"N":2,"L":5}, "totalBytes":24, "ranges":{"header":[2,5],"body":[2,21]}}
+  ]
+}

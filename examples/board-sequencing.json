@@ -1,0 +1,1769 @@
+{
+  "title": "采集板的供电、故障联锁与跨域上传",
+  "description": "用于解释三路受控电源、上电联锁及跨域采集的原创功能设计。原理说明覆盖正常启动、运行故障、重试和数据缓冲满时的处理。",
+  "evidence": {
+    "*": {
+      "status": "design",
+      "note": "该板卡是为本例独立构造的功能方案。U1 至 U8 是功能位号，EN[2:0] 的位序和失效处理是本例的设计选择。"
+    }
+  },
+  "nodes": [
+    {
+      "id": "supply",
+      "label": "供电与负载引脚组",
+      "colorRole": "neutral",
+      "ports": []
+    },
+    {
+      "id": "supervision",
+      "label": "时钟、配置与故障联锁",
+      "colorRole": "neutral",
+      "ports": []
+    },
+    {
+      "id": "capture",
+      "label": "源同步采集与跨时钟域上传",
+      "colorRole": "neutral",
+      "ports": []
+    },
+    {
+      "id": "j1",
+      "label": "J1\n板卡直流输入",
+      "colorRole": "interface",
+      "ports": [
+        {
+          "id": "vin",
+          "direction": "out"
+        }
+      ],
+      "parent": "supply"
+    },
+    {
+      "id": "fuse",
+      "label": "U1 输入保护\n限流与隔离",
+      "colorRole": "control",
+      "ports": [
+        {
+          "id": "in",
+          "direction": "in"
+        },
+        {
+          "id": "out",
+          "direction": "out"
+        }
+      ],
+      "parent": "supply"
+    },
+    {
+      "id": "pmic",
+      "label": "U2 三路 PMIC\n各路 EN 与 PG 独立",
+      "colorRole": "control",
+      "ports": [
+        {
+          "id": "vin",
+          "direction": "in"
+        },
+        {
+          "id": "vcore",
+          "direction": "out"
+        },
+        {
+          "id": "vio",
+          "direction": "out"
+        },
+        {
+          "id": "vana",
+          "direction": "out"
+        },
+        {
+          "id": "en",
+          "direction": "in",
+          "width": 3
+        },
+        {
+          "id": "pg",
+          "direction": "out",
+          "width": 3
+        }
+      ],
+      "parent": "supply"
+    },
+    {
+      "id": "aon",
+      "label": "U3 常开稳压器",
+      "colorRole": "control",
+      "ports": [
+        {
+          "id": "vin",
+          "direction": "in"
+        },
+        {
+          "id": "vout",
+          "direction": "out"
+        }
+      ],
+      "parent": "supply"
+    },
+    {
+      "id": "pcore",
+      "label": "U6　FPGA 核心电源引脚组",
+      "colorRole": "compute",
+      "ports": [
+        {
+          "id": "vcc",
+          "direction": "in"
+        }
+      ],
+      "parent": "supply"
+    },
+    {
+      "id": "pio",
+      "label": "U4 / U5 / U6 / U7\n数字 I/O 与时钟电源",
+      "colorRole": "data",
+      "ports": [
+        {
+          "id": "vdd",
+          "direction": "in"
+        }
+      ],
+      "parent": "supply"
+    },
+    {
+      "id": "pana",
+      "label": "U5　ADC 模拟电源引脚组",
+      "colorRole": "data",
+      "ports": [
+        {
+          "id": "avdd",
+          "direction": "in"
+        }
+      ],
+      "parent": "supply"
+    },
+    {
+      "id": "pll",
+      "label": "U4 采样时钟源\n参考振荡器与锁相环",
+      "colorRole": "clock",
+      "ports": [
+        {
+          "id": "lock",
+          "direction": "out"
+        },
+        {
+          "id": "out",
+          "direction": "out"
+        }
+      ],
+      "parent": "supervision"
+    },
+    {
+      "id": "cfg",
+      "label": "U6 FPGA 配置逻辑\n独立从启动存储装载",
+      "colorRole": "status",
+      "ports": [
+        {
+          "id": "done",
+          "direction": "out"
+        }
+      ],
+      "parent": "supervision"
+    },
+    {
+      "id": "seq",
+      "label": "U8 常开时序控制器\nEN 顺序、PG 监视\n故障锁存与重启",
+      "colorRole": "control",
+      "ports": [
+        {
+          "id": "vcc",
+          "direction": "in"
+        },
+        {
+          "id": "en",
+          "direction": "out",
+          "width": 3
+        },
+        {
+          "id": "pg",
+          "direction": "in",
+          "width": 3
+        },
+        {
+          "id": "lock",
+          "direction": "in"
+        },
+        {
+          "id": "done",
+          "direction": "in"
+        },
+        {
+          "id": "retry",
+          "direction": "in"
+        },
+        {
+          "id": "code",
+          "direction": "out"
+        },
+        {
+          "id": "adc_rst_n",
+          "direction": "out"
+        },
+        {
+          "id": "adc_ready",
+          "direction": "in"
+        },
+        {
+          "id": "run",
+          "direction": "out"
+        }
+      ],
+      "parent": "supervision",
+      "description": "内部常开振荡器驱动控制状态机。PG、PLL_LOCK、CFG_DONE、ADC_READY 先在该域同步并按连续稳定窗口确认。故障判定优先。"
+    },
+    {
+      "id": "svc",
+      "label": "板级维护接口\n故障码 / 人工重试",
+      "colorRole": "interface",
+      "ports": [
+        {
+          "id": "retry",
+          "direction": "out"
+        },
+        {
+          "id": "code",
+          "direction": "in"
+        }
+      ],
+      "parent": "supervision"
+    },
+    {
+      "id": "j2",
+      "label": "J2 模拟输入\n前端调理",
+      "colorRole": "interface",
+      "ports": [
+        {
+          "id": "sig",
+          "direction": "out"
+        }
+      ],
+      "parent": "capture"
+    },
+    {
+      "id": "adc",
+      "label": "U5 采样 ADC\n自治初始化",
+      "colorRole": "data",
+      "ports": [
+        {
+          "id": "clk",
+          "direction": "in"
+        },
+        {
+          "id": "rst_n",
+          "direction": "in"
+        },
+        {
+          "id": "ready",
+          "direction": "out"
+        },
+        {
+          "id": "ain",
+          "direction": "in"
+        },
+        {
+          "id": "data",
+          "direction": "out"
+        },
+        {
+          "id": "dco",
+          "direction": "out"
+        }
+      ],
+      "parent": "capture"
+    },
+    {
+      "id": "rx",
+      "label": "U6 FPGA 接收器\n对齐、采集放行\n满时丢样并置溢出",
+      "colorRole": "compute",
+      "ports": [
+        {
+          "id": "run",
+          "direction": "in"
+        },
+        {
+          "id": "data",
+          "direction": "in"
+        },
+        {
+          "id": "dco",
+          "direction": "in"
+        },
+        {
+          "id": "write",
+          "direction": "out"
+        },
+        {
+          "id": "full",
+          "direction": "in"
+        },
+        {
+          "id": "dco_buf",
+          "direction": "out",
+          "width": 1
+        }
+      ],
+      "parent": "capture",
+      "description": "CAP_PERMIT 撤销时异步禁止采集，重新放行时经过 DCO 域同步级才启用写侧。FULL 丢样形成待报溢出位，在下一笔成功写入记录携带并清除。 此块包含 FPGA 输入时钟缓冲。缓冲后的 DCO 同时驱动接收器的写侧逻辑和 FIFO 的写时钟引脚，无分频。"
+    },
+    {
+      "id": "fifo",
+      "label": "双时钟 FIFO\n样本与溢出标志",
+      "colorRole": "storage",
+      "ports": [
+        {
+          "id": "wr",
+          "direction": "in"
+        },
+        {
+          "id": "full",
+          "direction": "out"
+        },
+        {
+          "id": "record",
+          "direction": "out"
+        },
+        {
+          "id": "pop",
+          "direction": "in"
+        },
+        {
+          "id": "rclk",
+          "direction": "in"
+        },
+        {
+          "id": "wclk",
+          "direction": "in",
+          "width": 1
+        }
+      ],
+      "parent": "capture"
+    },
+    {
+      "id": "dma",
+      "label": "DMA\n读侧搬运",
+      "colorRole": "control",
+      "ports": [
+        {
+          "id": "rd",
+          "direction": "in"
+        },
+        {
+          "id": "pop",
+          "direction": "out"
+        },
+        {
+          "id": "out",
+          "direction": "out"
+        },
+        {
+          "id": "clk",
+          "direction": "in"
+        }
+      ],
+      "parent": "capture"
+    },
+    {
+      "id": "host",
+      "label": "J3\n主机接口",
+      "colorRole": "interface",
+      "ports": [
+        {
+          "id": "rx",
+          "direction": "in"
+        }
+      ],
+      "parent": "capture"
+    },
+    {
+      "id": "osc",
+      "label": "U7 系统振荡器",
+      "colorRole": "clock",
+      "ports": [
+        {
+          "id": "sys",
+          "direction": "out"
+        }
+      ],
+      "parent": "capture"
+    },
+    {
+      "id": "wait_core",
+      "label": "CORE\nEN = 001",
+      "colorRole": "compute",
+      "ports": [
+        {
+          "id": "por",
+          "direction": "in"
+        },
+        {
+          "id": "advance",
+          "direction": "out"
+        },
+        {
+          "id": "trip",
+          "direction": "out"
+        },
+        {
+          "id": "retry",
+          "direction": "in"
+        }
+      ],
+      "parent": "seq"
+    },
+    {
+      "id": "wait_io",
+      "label": "I/O\nEN = 011",
+      "colorRole": "compute",
+      "ports": [
+        {
+          "id": "enter",
+          "direction": "in"
+        },
+        {
+          "id": "advance",
+          "direction": "out"
+        },
+        {
+          "id": "trip",
+          "direction": "out"
+        }
+      ],
+      "parent": "seq"
+    },
+    {
+      "id": "wait_ana",
+      "label": "ANALOG\nEN = 111",
+      "colorRole": "compute",
+      "ports": [
+        {
+          "id": "enter",
+          "direction": "in"
+        },
+        {
+          "id": "advance",
+          "direction": "out"
+        },
+        {
+          "id": "trip",
+          "direction": "out"
+        }
+      ],
+      "parent": "seq"
+    },
+    {
+      "id": "wait_lock",
+      "label": "等待 LOCK 与 DONE\nADC 保持复位",
+      "colorRole": "clock",
+      "ports": [
+        {
+          "id": "enter",
+          "direction": "in"
+        },
+        {
+          "id": "advance",
+          "direction": "out"
+        },
+        {
+          "id": "trip",
+          "direction": "out"
+        }
+      ],
+      "parent": "seq"
+    },
+    {
+      "id": "wait_adc",
+      "label": "等待 ADC\n释放 ADC 复位",
+      "colorRole": "data",
+      "ports": [
+        {
+          "id": "enter",
+          "direction": "in"
+        },
+        {
+          "id": "advance",
+          "direction": "out"
+        },
+        {
+          "id": "trip",
+          "direction": "out"
+        }
+      ],
+      "parent": "seq"
+    },
+    {
+      "id": "run",
+      "label": "采集运行\nCAP_PERMIT = 1",
+      "colorRole": "interface",
+      "ports": [
+        {
+          "id": "enter",
+          "direction": "in"
+        },
+        {
+          "id": "trip",
+          "direction": "out"
+        }
+      ],
+      "parent": "seq"
+    },
+    {
+      "id": "trip",
+      "label": "FAULT · 锁存首个原因\nCAP_PERMIT = 0，ADC 复位，EN = 000",
+      "colorRole": "control",
+      "ports": [
+        {
+          "id": "from_wait_core",
+          "direction": "in"
+        },
+        {
+          "id": "from_wait_io",
+          "direction": "in"
+        },
+        {
+          "id": "from_wait_ana",
+          "direction": "in"
+        },
+        {
+          "id": "from_wait_lock",
+          "direction": "in"
+        },
+        {
+          "id": "from_wait_adc",
+          "direction": "in"
+        },
+        {
+          "id": "from_run",
+          "direction": "in"
+        },
+        {
+          "id": "retry",
+          "direction": "out"
+        }
+      ],
+      "parent": "seq"
+    },
+    {
+      "id": "por",
+      "label": "AON 上电复位",
+      "colorRole": "status",
+      "ports": [
+        {
+          "id": "start",
+          "direction": "out"
+        }
+      ],
+      "parent": "seq"
+    }
+  ],
+  "edges": [
+    {
+      "id": "vin",
+      "source": "j1.vin",
+      "target": "fuse.in",
+      "label": "VIN",
+      "kind": "power"
+    },
+    {
+      "id": "prot",
+      "source": "fuse.out",
+      "target": "pmic.vin",
+      "label": "受保护输入",
+      "kind": "power"
+    },
+    {
+      "id": "aon_in",
+      "source": "fuse.out",
+      "target": "aon.vin",
+      "label": "VIN_PROT",
+      "kind": "power"
+    },
+    {
+      "id": "aon_seq",
+      "source": "aon.vout",
+      "target": "seq.vcc",
+      "label": "V_AON",
+      "kind": "power"
+    },
+    {
+      "id": "core",
+      "source": "pmic.vcore",
+      "target": "pcore.vcc",
+      "label": "V_CORE",
+      "kind": "power"
+    },
+    {
+      "id": "io",
+      "source": "pmic.vio",
+      "target": "pio.vdd",
+      "label": "V_IO",
+      "kind": "power"
+    },
+    {
+      "id": "ana",
+      "source": "pmic.vana",
+      "target": "pana.avdd",
+      "label": "V_ANA",
+      "kind": "power"
+    },
+    {
+      "id": "en",
+      "source": "seq.en",
+      "target": "pmic.en",
+      "label": "EN[2:0]",
+      "kind": "control"
+    },
+    {
+      "id": "pg",
+      "source": "pmic.pg",
+      "target": "seq.pg",
+      "label": "PG[2:0]",
+      "kind": "feedback"
+    },
+    {
+      "id": "lock",
+      "source": "pll.lock",
+      "target": "seq.lock",
+      "label": "PLL_LOCK",
+      "kind": "feedback"
+    },
+    {
+      "id": "cfg_done",
+      "source": "cfg.done",
+      "target": "seq.done",
+      "label": "CFG_DONE",
+      "kind": "feedback"
+    },
+    {
+      "id": "retry",
+      "source": "svc.retry",
+      "target": "seq.retry",
+      "label": "RETRY",
+      "kind": "control"
+    },
+    {
+      "id": "fault",
+      "source": "seq.code",
+      "target": "svc.code",
+      "label": "FAULT_CODE",
+      "kind": "feedback"
+    },
+    {
+      "id": "sample_clk",
+      "source": "pll.out",
+      "target": "adc.clk",
+      "label": "SAMPLE_CLK",
+      "kind": "clock"
+    },
+    {
+      "id": "adc_reset",
+      "source": "seq.adc_rst_n",
+      "target": "adc.rst_n",
+      "label": "ADC_RST_N",
+      "kind": "reset"
+    },
+    {
+      "id": "adc_rdy",
+      "source": "adc.ready",
+      "target": "seq.adc_ready",
+      "label": "ADC_READY",
+      "kind": "feedback"
+    },
+    {
+      "id": "permit",
+      "source": "seq.run",
+      "target": "rx.run",
+      "label": "CAP_PERMIT",
+      "kind": "control"
+    },
+    {
+      "id": "analog",
+      "source": "j2.sig",
+      "target": "adc.ain",
+      "label": "AIN",
+      "kind": "data"
+    },
+    {
+      "id": "sample",
+      "source": "adc.data",
+      "target": "rx.data",
+      "label": "DATA",
+      "kind": "data"
+    },
+    {
+      "id": "dco",
+      "source": "adc.dco",
+      "target": "rx.dco",
+      "label": "DCO",
+      "kind": "clock"
+    },
+    {
+      "id": "wrclk",
+      "source": "rx.dco_buf",
+      "target": "fifo.wclk",
+      "label": "WR_CLK（缓冲后 DCO）",
+      "kind": "clock"
+    },
+    {
+      "id": "fifo_write",
+      "source": "rx.write",
+      "target": "fifo.wr",
+      "label": "样本 / 写入",
+      "kind": "data"
+    },
+    {
+      "id": "full",
+      "source": "fifo.full",
+      "target": "rx.full",
+      "label": "FULL",
+      "kind": "feedback"
+    },
+    {
+      "id": "read_data",
+      "source": "fifo.record",
+      "target": "dma.rd",
+      "label": "读出记录",
+      "kind": "data"
+    },
+    {
+      "id": "read_pop",
+      "source": "dma.pop",
+      "target": "fifo.pop",
+      "label": "读使能",
+      "kind": "control"
+    },
+    {
+      "id": "uplink",
+      "source": "dma.out",
+      "target": "host.rx",
+      "label": "上传",
+      "kind": "data"
+    },
+    {
+      "id": "sysrd",
+      "source": "osc.sys",
+      "target": "fifo.rclk",
+      "label": "SYS_CLK",
+      "kind": "clock"
+    },
+    {
+      "id": "sysdma",
+      "source": "osc.sys",
+      "target": "dma.clk",
+      "label": "SYS_CLK",
+      "kind": "clock"
+    },
+    {
+      "id": "start",
+      "source": "por.start",
+      "target": "wait_core.por",
+      "label": "启动",
+      "kind": "control"
+    },
+    {
+      "id": "ok_core",
+      "source": "wait_core.advance",
+      "target": "wait_io.enter",
+      "label": "PG0",
+      "kind": "control"
+    },
+    {
+      "id": "ok_io",
+      "source": "wait_io.advance",
+      "target": "wait_ana.enter",
+      "label": "PG1",
+      "kind": "control"
+    },
+    {
+      "id": "ok_ana",
+      "source": "wait_ana.advance",
+      "target": "wait_lock.enter",
+      "label": "PG2",
+      "kind": "control"
+    },
+    {
+      "id": "ok_ref",
+      "source": "wait_lock.advance",
+      "target": "wait_adc.enter",
+      "label": "均有效",
+      "kind": "control"
+    },
+    {
+      "id": "ok_adc",
+      "source": "wait_adc.advance",
+      "target": "run.enter",
+      "label": "READY",
+      "kind": "control"
+    },
+    {
+      "id": "fail_wait_core",
+      "source": "wait_core.trip",
+      "target": "trip.from_wait_core",
+      "label": "核心超时",
+      "kind": "feedback"
+    },
+    {
+      "id": "fail_wait_io",
+      "source": "wait_io.trip",
+      "target": "trip.from_wait_io",
+      "label": "I/O 超时或 PG0 跌落",
+      "kind": "feedback"
+    },
+    {
+      "id": "fail_wait_ana",
+      "source": "wait_ana.trip",
+      "target": "trip.from_wait_ana",
+      "label": "模拟超时或上级失效",
+      "kind": "feedback"
+    },
+    {
+      "id": "fail_wait_lock",
+      "source": "wait_lock.trip",
+      "target": "trip.from_wait_lock",
+      "label": "等待超时或 PG 失效",
+      "kind": "feedback"
+    },
+    {
+      "id": "fail_wait_adc",
+      "source": "wait_adc.trip",
+      "target": "trip.from_wait_adc",
+      "label": "初始化超时或上级失效",
+      "kind": "feedback"
+    },
+    {
+      "id": "fail_run",
+      "source": "run.trip",
+      "target": "trip.from_run",
+      "label": "PG、锁定、配置或 READY 失效",
+      "kind": "feedback"
+    },
+    {
+      "id": "restart",
+      "source": "trip.retry",
+      "target": "wait_core.retry",
+      "label": "人工 RETRY 且三路 PG 已全部回落",
+      "kind": "control"
+    }
+  ],
+  "views": [
+    {
+      "id": "board",
+      "title": "采集板上电、故障联锁与样本上传",
+      "width": 1300,
+      "height": 815,
+      "boxes": [
+        {
+          "node": "supply",
+          "x": 16,
+          "y": 12,
+          "w": 1268,
+          "h": 210
+        },
+        {
+          "node": "supervision",
+          "x": 16,
+          "y": 247,
+          "w": 1268,
+          "h": 204
+        },
+        {
+          "node": "capture",
+          "x": 16,
+          "y": 505,
+          "w": 1268,
+          "h": 295
+        },
+        {
+          "node": "j1",
+          "x": 37,
+          "y": 77,
+          "w": 103,
+          "h": 62
+        },
+        {
+          "node": "fuse",
+          "x": 216,
+          "y": 77,
+          "w": 153,
+          "h": 62
+        },
+        {
+          "node": "pmic",
+          "x": 512,
+          "y": 57,
+          "w": 192,
+          "h": 109
+        },
+        {
+          "node": "aon",
+          "x": 209,
+          "y": 170,
+          "w": 156,
+          "h": 34
+        },
+        {
+          "node": "pcore",
+          "x": 977,
+          "y": 42,
+          "w": 279,
+          "h": 42
+        },
+        {
+          "node": "pio",
+          "x": 977,
+          "y": 100,
+          "w": 279,
+          "h": 42
+        },
+        {
+          "node": "pana",
+          "x": 977,
+          "y": 158,
+          "w": 279,
+          "h": 42
+        },
+        {
+          "node": "pll",
+          "x": 200,
+          "y": 317,
+          "w": 172,
+          "h": 63
+        },
+        {
+          "node": "seq",
+          "x": 509,
+          "y": 306,
+          "w": 200,
+          "h": 90
+        },
+        {
+          "node": "cfg",
+          "x": 851,
+          "y": 277,
+          "w": 215,
+          "h": 54
+        },
+        {
+          "node": "svc",
+          "x": 1054,
+          "y": 355,
+          "w": 192,
+          "h": 65
+        },
+        {
+          "node": "j2",
+          "x": 36,
+          "y": 609,
+          "w": 113,
+          "h": 72
+        },
+        {
+          "node": "adc",
+          "x": 224,
+          "y": 602,
+          "w": 173,
+          "h": 84
+        },
+        {
+          "node": "rx",
+          "x": 512,
+          "y": 600,
+          "w": 182,
+          "h": 89
+        },
+        {
+          "node": "fifo",
+          "x": 778,
+          "y": 603,
+          "w": 147,
+          "h": 85
+        },
+        {
+          "node": "dma",
+          "x": 1000,
+          "y": 604,
+          "w": 102,
+          "h": 82
+        },
+        {
+          "node": "host",
+          "x": 1165,
+          "y": 609,
+          "w": 91,
+          "h": 69
+        },
+        {
+          "node": "osc",
+          "x": 875,
+          "y": 742,
+          "w": 188,
+          "h": 40
+        }
+      ],
+      "links": [
+        {
+          "edge": "vin",
+          "fromSide": "right",
+          "toSide": "left",
+          "fromPos": 0.5,
+          "toPos": 0.5,
+          "labelX": 178,
+          "labelY": 96
+        },
+        {
+          "edge": "prot",
+          "fromSide": "right",
+          "toSide": "left",
+          "fromPos": 0.5,
+          "toPos": 0.5,
+          "points": [
+            [
+              442,
+              108
+            ],
+            [
+              442,
+              111.5
+            ]
+          ],
+          "labelX": 442,
+          "labelY": 94
+        },
+        {
+          "edge": "aon_in",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "fromPos": 0.5,
+          "toPos": 0.535,
+          "labelX": 333,
+          "labelY": 154
+        },
+        {
+          "edge": "aon_seq",
+          "fromSide": "right",
+          "toSide": "top",
+          "fromPos": 0.5,
+          "toPos": 0.12,
+          "points": [
+            [
+              433,
+              187
+            ],
+            [
+              433,
+              273
+            ],
+            [
+              533,
+              273
+            ]
+          ],
+          "labelX": 465,
+          "labelY": 264
+        },
+        {
+          "edge": "core",
+          "fromSide": "right",
+          "toSide": "left",
+          "fromPos": 0.18,
+          "toPos": 0.5,
+          "points": [
+            [
+              816,
+              76.62
+            ],
+            [
+              816,
+              63
+            ]
+          ],
+          "labelX": 892,
+          "labelY": 50
+        },
+        {
+          "edge": "io",
+          "fromSide": "right",
+          "toSide": "left",
+          "fromPos": 0.56,
+          "toPos": 0.5,
+          "points": [
+            [
+              828,
+              118.04
+            ],
+            [
+              828,
+              121
+            ]
+          ],
+          "labelX": 885,
+          "labelY": 109
+        },
+        {
+          "edge": "ana",
+          "fromSide": "right",
+          "toSide": "left",
+          "fromPos": 0.84,
+          "toPos": 0.5,
+          "points": [
+            [
+              824,
+              148.56
+            ],
+            [
+              824,
+              179
+            ]
+          ],
+          "labelX": 890,
+          "labelY": 166
+        },
+        {
+          "edge": "en",
+          "fromSide": "top",
+          "toSide": "bottom",
+          "fromPos": 0.85,
+          "toPos": 0.8697916666666666,
+          "labelX": 714,
+          "labelY": 236
+        },
+        {
+          "edge": "pg",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "fromPos": 0.453125,
+          "toPos": 0.45,
+          "labelX": 560,
+          "labelY": 233
+        },
+        {
+          "edge": "lock",
+          "fromSide": "right",
+          "toSide": "left",
+          "fromPos": 0.5,
+          "toPos": 0.4722222222222222,
+          "labelX": 434,
+          "labelY": 335
+        },
+        {
+          "edge": "cfg_done",
+          "fromSide": "left",
+          "toSide": "right",
+          "fromPos": 0.69,
+          "toPos": 0.1,
+          "points": [
+            [
+              795,
+              314.26
+            ],
+            [
+              795,
+              315
+            ]
+          ],
+          "labelX": 781,
+          "labelY": 299
+        },
+        {
+          "edge": "retry",
+          "fromSide": "left",
+          "toSide": "right",
+          "fromPos": 0.24,
+          "toPos": 0.49,
+          "points": [
+            [
+              986,
+              370.6
+            ],
+            [
+              986,
+              350.1
+            ]
+          ],
+          "labelX": 814,
+          "labelY": 339
+        },
+        {
+          "edge": "fault",
+          "fromSide": "right",
+          "toSide": "left",
+          "fromPos": 0.8,
+          "toPos": 0.79,
+          "points": [
+            [
+              783,
+              378
+            ],
+            [
+              783,
+              406.35
+            ]
+          ],
+          "labelX": 900,
+          "labelY": 393
+        },
+        {
+          "edge": "sample_clk",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "fromPos": 0.48,
+          "toPos": 0.3384971098265896,
+          "labelX": 230,
+          "labelY": 473
+        },
+        {
+          "edge": "adc_reset",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "fromPos": 0.25,
+          "toPos": 0.77,
+          "points": [
+            [
+              559,
+              435
+            ],
+            [
+              357.21,
+              435
+            ]
+          ],
+          "labelX": 458,
+          "labelY": 419
+        },
+        {
+          "edge": "adc_rdy",
+          "fromSide": "right",
+          "toSide": "bottom",
+          "fromPos": 0.2,
+          "toPos": 0.43,
+          "points": [
+            [
+              449,
+              618.8
+            ],
+            [
+              449,
+              465
+            ],
+            [
+              595,
+              465
+            ]
+          ],
+          "labelX": 514,
+          "labelY": 485
+        },
+        {
+          "edge": "permit",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "fromPos": 0.69,
+          "toPos": 0.7417582417582418,
+          "labelX": 702,
+          "labelY": 476
+        },
+        {
+          "edge": "analog",
+          "fromSide": "right",
+          "toSide": "left",
+          "fromPos": 0.5,
+          "toPos": 0.5,
+          "labelX": 186,
+          "labelY": 631
+        },
+        {
+          "edge": "sample",
+          "fromSide": "right",
+          "toSide": "left",
+          "fromPos": 0.52,
+          "toPos": 0.5,
+          "labelX": 444,
+          "labelY": 636
+        },
+        {
+          "edge": "dco",
+          "fromSide": "right",
+          "toSide": "left",
+          "fromPos": 0.83,
+          "toPos": 0.8,
+          "labelX": 453,
+          "labelY": 686
+        },
+        {
+          "edge": "wrclk",
+          "fromSide": "bottom",
+          "toSide": "bottom",
+          "fromPos": 0.58,
+          "toPos": 0.18,
+          "points": [
+            [
+              617.56,
+              744
+            ],
+            [
+              804.46,
+              744
+            ]
+          ],
+          "labelX": 705,
+          "labelY": 730
+        },
+        {
+          "edge": "fifo_write",
+          "fromSide": "right",
+          "toSide": "left",
+          "fromPos": 0.38,
+          "toPos": 0.36,
+          "labelX": 736,
+          "labelY": 623
+        },
+        {
+          "edge": "full",
+          "fromSide": "left",
+          "toSide": "right",
+          "fromPos": 0.83,
+          "toPos": 0.83,
+          "labelX": 736,
+          "labelY": 689
+        },
+        {
+          "edge": "read_data",
+          "fromSide": "right",
+          "toSide": "left",
+          "fromPos": 0.42,
+          "toPos": 0.43,
+          "labelX": 961,
+          "labelY": 627
+        },
+        {
+          "edge": "read_pop",
+          "fromSide": "left",
+          "toSide": "right",
+          "fromPos": 0.78,
+          "toPos": 0.76,
+          "labelX": 961,
+          "labelY": 681
+        },
+        {
+          "edge": "uplink",
+          "fromSide": "right",
+          "toSide": "left",
+          "fromPos": 0.5,
+          "toPos": 0.5,
+          "labelX": 1133,
+          "labelY": 630
+        },
+        {
+          "edge": "sysrd",
+          "fromSide": "left",
+          "toSide": "bottom",
+          "fromPos": 0.5,
+          "toPos": 0.55,
+          "points": [
+            [
+              858.85,
+              762
+            ]
+          ],
+          "labelX": 896,
+          "labelY": 716
+        },
+        {
+          "edge": "sysdma",
+          "fromSide": "right",
+          "toSide": "bottom",
+          "fromPos": 0.5,
+          "toPos": 0.72,
+          "points": [
+            [
+              1107,
+              762
+            ],
+            [
+              1107,
+              718
+            ],
+            [
+              1073.44,
+              718
+            ]
+          ],
+          "labelX": 1160,
+          "labelY": 744
+        }
+      ],
+      "explanation": {
+        "question": "电源、配置与采样时钟都就绪后，一笔样本怎样走到主机？失锁时谁会阻止继续采集？",
+        "steps": [
+          {
+            "text": "J1 的输入经 U1 保护后分成两支。U3 常开支路先供给自带振荡器的 U8，U8 即使关闭全部受控电源也能保留故障记录。",
+            "edges": [
+              "vin",
+              "prot",
+              "aon_in",
+              "aon_seq"
+            ]
+          },
+          {
+            "text": "U8 按核心、数字 I/O、模拟三路的次序拉高 EN。每一步都等待对应 PG 合格。图上端的负载引脚组标出了每条电源网负责的部件。",
+            "edges": [
+              "en",
+              "pg",
+              "core",
+              "io",
+              "ana"
+            ]
+          },
+          {
+            "text": "采样时钟源 U4 输出时钟并返回锁定状态。U6 的配置逻辑可独立启动。U8 在三个 PG、锁定和配置完成均成立后释放 ADC 复位。U5 自治初始化完成后返回 READY，U8 才允许接收器采集。",
+            "edges": [
+              "lock",
+              "cfg_done",
+              "adc_reset",
+              "adc_rdy",
+              "permit",
+              "sample_clk"
+            ]
+          },
+          {
+            "text": "从 J2 开始，ADC 在 SAMPLE_CLK 下采样，以 DCO 伴随数据送入 U6。接收器内部的输入时钟缓冲把同频 DCO 送至接收逻辑和 FIFO 的 WR_CLK 脚。每个写时钟沿在有样本且未满时入队。满时丢弃该样本并置溢出标志，下一条成功写入的记录携带标志，再清除待报标志。",
+            "edges": [
+              "analog",
+              "sample",
+              "dco",
+              "wrclk",
+              "fifo_write",
+              "full"
+            ]
+          },
+          {
+            "text": "U7 的 SYS_CLK 同时驱动 FIFO 读口和 DMA。在 FIFO 可读且搬运端接受时，DMA 取出一项并送主机。读出记录接口包含可读指示。",
+            "edges": [
+              "sysrd",
+              "sysdma",
+              "read_data",
+              "read_pop",
+              "uplink"
+            ]
+          },
+          {
+            "text": "运行中失去规定的 PG、LOCK、配置完成或 ADC_READY，U8 撤销 CAP_PERMIT、复位 ADC 并关闭受控电源。接收端异步禁止采集，重新放行要经 DCO 域同步。故障码锁存到合格的人工重试。接近失效的最后一拍取决于同步和时序，实现中需验证。",
+            "edges": [
+              "fault",
+              "retry",
+              "pg",
+              "lock",
+              "cfg_done",
+              "adc_rdy",
+              "permit",
+              "adc_reset"
+            ]
+          }
+        ],
+        "boundary": "原创板级功能设计。图中 U 号是功能位置。各轨电压、负载、门限、时延和规定上电顺序取决于最终器件。采集许可控制写侧。停采时 FIFO 中待传记录可在读侧仍工作时继续送出，断电时未读存量丢失。DMA 或接口在途的记录可能到达主机，也可能中断。已经交付主机的记录保留。本例没有定义逐拍无损停机或故障后最后一条有效记录的位置。U5 在复位期间 READY 默认为低，各外部条件在 U8 的常开时钟域确认。"
+      }
+    },
+    {
+      "id": "sequence",
+      "title": "U8 分级放行、故障锁存与重试",
+      "width": 1300,
+      "height": 512,
+      "boxes": [
+        {
+          "node": "seq",
+          "x": 16,
+          "y": 10,
+          "w": 1268,
+          "h": 480
+        },
+        {
+          "node": "wait_core",
+          "x": 42,
+          "y": 151,
+          "w": 159,
+          "h": 62
+        },
+        {
+          "node": "wait_io",
+          "x": 253,
+          "y": 151,
+          "w": 159,
+          "h": 62
+        },
+        {
+          "node": "wait_ana",
+          "x": 464,
+          "y": 151,
+          "w": 159,
+          "h": 62
+        },
+        {
+          "node": "wait_lock",
+          "x": 675,
+          "y": 151,
+          "w": 159,
+          "h": 62
+        },
+        {
+          "node": "wait_adc",
+          "x": 886,
+          "y": 151,
+          "w": 159,
+          "h": 62
+        },
+        {
+          "node": "run",
+          "x": 1097,
+          "y": 151,
+          "w": 159,
+          "h": 62
+        },
+        {
+          "node": "trip",
+          "x": 396,
+          "y": 311,
+          "w": 497,
+          "h": 68
+        },
+        {
+          "node": "por",
+          "x": 42,
+          "y": 79,
+          "w": 159,
+          "h": 37
+        }
+      ],
+      "links": [
+        {
+          "edge": "start",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "fromPos": 0.5,
+          "toPos": 0.5,
+          "labelX": 155,
+          "labelY": 134
+        },
+        {
+          "edge": "ok_core",
+          "fromSide": "right",
+          "toSide": "left",
+          "fromPos": 0.5,
+          "toPos": 0.5,
+          "labelX": 227.0,
+          "labelY": 168
+        },
+        {
+          "edge": "ok_io",
+          "fromSide": "right",
+          "toSide": "left",
+          "fromPos": 0.5,
+          "toPos": 0.5,
+          "labelX": 438.0,
+          "labelY": 168
+        },
+        {
+          "edge": "ok_ana",
+          "fromSide": "right",
+          "toSide": "left",
+          "fromPos": 0.5,
+          "toPos": 0.5,
+          "labelX": 649.0,
+          "labelY": 168
+        },
+        {
+          "edge": "ok_ref",
+          "fromSide": "right",
+          "toSide": "left",
+          "fromPos": 0.5,
+          "toPos": 0.5,
+          "labelX": 860.0,
+          "labelY": 170
+        },
+        {
+          "edge": "ok_adc",
+          "fromSide": "right",
+          "toSide": "left",
+          "fromPos": 0.5,
+          "toPos": 0.5,
+          "labelX": 1071.0,
+          "labelY": 168
+        },
+        {
+          "edge": "fail_wait_core",
+          "fromSide": "bottom",
+          "toSide": "left",
+          "fromPos": 0.5,
+          "toPos": 0.43,
+          "points": [
+            [
+              121.5,
+              340.24
+            ]
+          ],
+          "labelX": 207,
+          "labelY": 326
+        },
+        {
+          "edge": "fail_wait_io",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "fromPos": 0.5,
+          "toPos": 0.12,
+          "points": [
+            [
+              332.5,
+              281
+            ],
+            [
+              455.64,
+              281
+            ]
+          ],
+          "labelX": 367,
+          "labelY": 267
+        },
+        {
+          "edge": "fail_wait_ana",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "fromPos": 0.5,
+          "toPos": 0.35,
+          "points": [
+            [
+              543.5,
+              246
+            ],
+            [
+              569.95,
+              246
+            ]
+          ],
+          "labelX": 544,
+          "labelY": 234
+        },
+        {
+          "edge": "fail_wait_lock",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "fromPos": 0.5,
+          "toPos": 0.66,
+          "points": [
+            [
+              754.5,
+              256
+            ],
+            [
+              724.02,
+              256
+            ]
+          ],
+          "labelX": 751,
+          "labelY": 239
+        },
+        {
+          "edge": "fail_wait_adc",
+          "fromSide": "bottom",
+          "toSide": "top",
+          "fromPos": 0.5,
+          "toPos": 0.88,
+          "points": [
+            [
+              965.5,
+              282
+            ],
+            [
+              833.36,
+              282
+            ]
+          ],
+          "labelX": 957,
+          "labelY": 268
+        },
+        {
+          "edge": "fail_run",
+          "fromSide": "bottom",
+          "toSide": "right",
+          "fromPos": 0.5,
+          "toPos": 0.5,
+          "points": [
+            [
+              1176.5,
+              345
+            ]
+          ],
+          "labelX": 1069,
+          "labelY": 330
+        },
+        {
+          "edge": "restart",
+          "fromSide": "bottom",
+          "toSide": "left",
+          "fromPos": 0.3,
+          "toPos": 0.75,
+          "points": [
+            [
+              545.1,
+              440
+            ],
+            [
+              28,
+              440
+            ],
+            [
+              28,
+              197.5
+            ]
+          ],
+          "labelX": 285,
+          "labelY": 422
+        }
+      ],
+      "explanation": {
+        "question": "U8 如何防止未就绪或已失锁的采集通道向主机继续提供样本？",
+        "steps": [
+          {
+            "text": "常开电源上电后，U8 从核心轨开始使能。位序为 EN[2:0] = {模拟、I/O、核心}。每个 PG 按本例的连续稳定窗口确认后，才进入下一阶段。",
+            "edges": [
+              "start",
+              "ok_core",
+              "ok_io",
+              "ok_ana"
+            ]
+          },
+          {
+            "text": "三路均就绪后等待 PLL_LOCK 与 CFG_DONE，同时维持 ADC 复位。随后释放 ADC_RST_N 并等待 ADC_READY。完成后才产生 CAP_PERMIT。",
+            "edges": [
+              "ok_ref",
+              "ok_adc"
+            ]
+          },
+          {
+            "text": "等待阶段若超时或已确认过的前置条件失效，进入 FAULT。运行阶段还要监视 ADC_READY。故障具有高于准入的优先级。",
+            "edges": [
+              "fail_wait_core",
+              "fail_wait_io",
+              "fail_wait_ana",
+              "fail_wait_lock",
+              "fail_wait_adc",
+              "fail_run"
+            ]
+          },
+          {
+            "text": "FAULT 撤销采集许可与各路使能、对 ADC 施加复位，U8 由独立常开电源保持首个故障码。系统等待外部重试请求且确认三路 PG 全低，才重新启用核心轨。",
+            "edges": [
+              "restart"
+            ]
+          }
+        ],
+        "boundary": "本页描述 U8 的控制策略。每个状态在条件未成立、未失效且未超时时保持。合法的 PG 窗口及超时门限随最终选用的稳压器、时钟器件和 ADC 确定。独立的 FPGA 配置流程应能在用户采集逻辑仍被禁止时完成。 FAULT 触发保护停机，主机可用维护口读取故障码，不能据该状态反推某一条在途样本的交付结果。"
+      }
+    }
+  ]
+}

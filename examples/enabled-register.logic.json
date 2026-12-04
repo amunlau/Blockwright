@@ -1,0 +1,30 @@
+{
+  "title": "使能寄存器 · 选择反馈或写入数据",
+  "width": 860,
+  "height": 390,
+  "parts": [
+    {"id":"data","type":"IN","label":"DATA","x":36,"y":136},
+    {"id":"en","type":"IN","label":"EN","x":38,"y":230},
+    {"id":"clk","type":"IN","label":"CLK","x":230,"y":300},
+    {"id":"mux","type":"MUX2","x":295,"y":120},
+    {"id":"reg","type":"DFF","x":485,"y":136},
+    {"id":"j","type":"JUNCTION","x":646,"y":148},
+    {"id":"q","type":"OUT","label":"Q","x":725,"y":120}
+  ],
+  "wires": [
+    {"source":"data.Y","target":"mux.B"},
+    {"source":"en.Y","target":"mux.S","points":[[343,262]]},
+    {"source":"mux.Y","target":"reg.D"},
+    {"source":"clk.Y","target":"reg.CLK","points":[[447,332],[447,184]]},
+    {"source":"reg.Q","target":"j.I"},
+    {"source":"j.O","target":"q.A"},
+    {"source":"j.O","target":"mux.A","points":[[650,60],[225,60],[225,136]]}
+  ],
+  "cases": [
+    {"inputs":{"data":1,"en":1,"clk":0},"state":{"reg":0},"rising":"clk","expect":{"q":1}},
+    {"inputs":{"data":0,"en":1,"clk":0},"state":{"reg":1},"rising":"clk","expect":{"q":0}},
+    {"inputs":{"data":1,"en":0,"clk":0},"state":{"reg":0},"rising":"clk","expect":{"q":0}},
+    {"inputs":{"data":0,"en":0,"clk":0},"state":{"reg":1},"rising":"clk","expect":{"q":1}},
+    {"inputs":{"data":1,"en":1,"clk":0},"state":{"reg":0},"expect":{"q":0}}
+  ]
+}

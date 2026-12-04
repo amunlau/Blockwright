@@ -1,0 +1,248 @@
+{
+  "title": "采集板电源分配",
+  "description": "独立教学案例。下列页号、器件代号与网名构成一段自拟的脱敏设计描述，可直接用来核对本图。箭头表示供电方向。图只追踪与 FPGA I/O 组及 ADC 模拟电源有关的三条电源网。",
+  "source_excerpt": {
+    "P1": "第 1 页，J1 的 1 脚接 VIN_5V，跨页接第 2 页 U1.VIN。",
+    "P2": "第 2 页，5 V 输入经 U1 降压，U1.VOUT 的网络名为 VCC_3V3。该网供给同页 U2.IN，同时经全局网标接第 3 页 U3.VCCO_B13。",
+    "P3": "第 2 页，U2 为低压差线性稳压器，U2.OUT 所在网络为 VDDA_1V8；第 4 页 U4.AVDD 接该网。输入未给出各路负载电流、稳压器额定电流或上电先后关系。"
+  },
+  "evidence": {
+    "*": {
+      "status": "design",
+      "note": "教学设计。P1、P2、P3 三条描述是本例的证据范围。"
+    },
+    "current_budget": {
+      "status": "unknown",
+      "note": "描述未提供额定值或负载电流。"
+    },
+    "power_sequence": {
+      "status": "unknown",
+      "note": "供电方向不能决定上电时序，描述未给出使能和时序要求。"
+    }
+  },
+  "nodes": [
+    {
+      "id": "j1",
+      "colorRole": "interface",
+      "label": "J1 输入连接器\n1 脚 · 第 1 页",
+      "ports": [
+        {
+          "id": "pin1",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "id": "u1",
+      "colorRole": "control",
+      "label": "U1 降压转换器\nVIN / VOUT · 第 2 页",
+      "ports": [
+        {
+          "id": "VIN",
+          "direction": "in"
+        },
+        {
+          "id": "VOUT",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "id": "u2",
+      "colorRole": "control",
+      "label": "U2 线性稳压器\nIN / OUT · 第 2 页",
+      "ports": [
+        {
+          "id": "IN",
+          "direction": "in"
+        },
+        {
+          "id": "OUT",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "id": "u3",
+      "colorRole": "neutral",
+      "label": "U3 FPGA I/O 电源\nVCCO_B13 · 第 3 页",
+      "ports": [
+        {
+          "id": "VCCO_B13",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "id": "u4",
+      "colorRole": "neutral",
+      "label": "U4 ADC 模拟电源\nAVDD · 第 4 页",
+      "ports": [
+        {
+          "id": "AVDD",
+          "direction": "in"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "in5",
+      "source": "j1.pin1",
+      "target": "u1.VIN",
+      "label": "VIN_5V",
+      "kind": "power",
+      "evidence": {
+        "*": {
+          "status": "design",
+          "ref": "source_excerpt.P1，第 1→2 页"
+        }
+      }
+    },
+    {
+      "id": "ldo_in",
+      "source": "u1.VOUT",
+      "target": "u2.IN",
+      "label": "VCC_3V3",
+      "kind": "power",
+      "evidence": {
+        "*": {
+          "status": "design",
+          "ref": "source_excerpt.P2，第 2 页"
+        }
+      }
+    },
+    {
+      "id": "fpga_io",
+      "source": "u1.VOUT",
+      "target": "u3.VCCO_B13",
+      "label": "VCC_3V3",
+      "kind": "power",
+      "evidence": {
+        "*": {
+          "status": "design",
+          "ref": "source_excerpt.P2，第 2→3 页"
+        }
+      }
+    },
+    {
+      "id": "adc_analog",
+      "source": "u2.OUT",
+      "target": "u4.AVDD",
+      "label": "VDDA_1V8",
+      "kind": "power",
+      "evidence": {
+        "*": {
+          "status": "design",
+          "ref": "source_excerpt.P3，第 2→4 页"
+        }
+      }
+    }
+  ],
+  "views": [
+    {
+      "id": "rails",
+      "title": "5 V 输入至 FPGA I/O 与 ADC 模拟电源",
+      "width": 1180,
+      "height": 330,
+      "boxes": [
+        {
+          "node": "j1",
+          "x": 30,
+          "y": 140,
+          "w": 150,
+          "h": 70
+        },
+        {
+          "node": "u1",
+          "x": 300,
+          "y": 140,
+          "w": 200,
+          "h": 70
+        },
+        {
+          "node": "u2",
+          "x": 615,
+          "y": 55,
+          "w": 205,
+          "h": 70
+        },
+        {
+          "node": "u3",
+          "x": 615,
+          "y": 225,
+          "w": 205,
+          "h": 70
+        },
+        {
+          "node": "u4",
+          "x": 955,
+          "y": 55,
+          "w": 195,
+          "h": 70
+        }
+      ],
+      "links": [
+        {
+          "edge": "in5",
+          "labelX": 240,
+          "labelY": 156
+        },
+        {
+          "edge": "ldo_in",
+          "fromSide": "top",
+          "points": [
+            [
+              400,
+              90
+            ]
+          ],
+          "labelX": 515,
+          "labelY": 71
+        },
+        {
+          "edge": "fpga_io",
+          "fromSide": "bottom",
+          "points": [
+            [
+              400,
+              260
+            ]
+          ],
+          "labelX": 515,
+          "labelY": 241
+        },
+        {
+          "edge": "adc_analog",
+          "labelX": 887,
+          "labelY": 71
+        }
+      ],
+      "explanation": {
+        "question": "从输入连接器到 FPGA I/O 与 ADC 模拟电源，各经过哪一级转换？",
+        "steps": [
+          {
+            "edges": [
+              "in5"
+            ],
+            "text": "从 J1 的 1 脚沿 VIN_5V 找到 U1 的 VIN，先确认共同的输入级。"
+          },
+          {
+            "edges": [
+              "fpga_io",
+              "ldo_in"
+            ],
+            "text": "U1 输出 VCC_3V3。同一网络一路供给 U3 的 VCCO_B13，另一路作为 U2 的输入。两条支路共享变换器输出。"
+          },
+          {
+            "edges": [
+              "adc_analog"
+            ],
+            "text": "U2 的输出另命名为 VDDA_1V8，连接 U4 的 AVDD。顺着网名可辨认 ADC 的模拟电源经过第二级变换。"
+          }
+        ],
+        "boundary": "这是构造的板级设计示例。启动先后、电流裕量、去耦和噪声指标需要相应的器件规格与负载条件。"
+      }
+    }
+  ]
+}

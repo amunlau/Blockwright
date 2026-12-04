@@ -1,0 +1,690 @@
+{
+  "title": "四路计算阵列与共享存储",
+  "evidence": {
+    "*": {
+      "status": "design",
+      "note": "用于布局回归的教学拓扑。各 bank 具有设计中明确列出的独立读口。"
+    }
+  },
+  "nodes": [
+    {
+      "id": "host",
+      "colorRole": "interface",
+      "label": "命令入口",
+      "ports": [
+        {
+          "id": "o_burst",
+          "direction": "out",
+          "width": 64
+        },
+        {
+          "id": "i_irq",
+          "direction": "in",
+          "width": 1
+        }
+      ]
+    },
+    {
+      "id": "dma",
+      "colorRole": "data",
+      "label": "数据 DMA",
+      "ports": [
+        {
+          "id": "i_burst",
+          "direction": "in",
+          "width": 64
+        },
+        {
+          "id": "o_tile",
+          "direction": "out",
+          "width": 32
+        },
+        {
+          "id": "o_load0",
+          "direction": "out",
+          "width": 32
+        },
+        {
+          "id": "o_load1",
+          "direction": "out",
+          "width": 32
+        }
+      ]
+    },
+    {
+      "id": "issue",
+      "colorRole": "control",
+      "label": "任务分发",
+      "ports": [
+        {
+          "id": "i_tile",
+          "direction": "in",
+          "width": 32
+        },
+        {
+          "id": "o_job0",
+          "direction": "out",
+          "width": 32
+        },
+        {
+          "id": "o_job1",
+          "direction": "out",
+          "width": 32
+        },
+        {
+          "id": "o_job2",
+          "direction": "out",
+          "width": 32
+        },
+        {
+          "id": "o_job3",
+          "direction": "out",
+          "width": 32
+        },
+        {
+          "id": "i_credits",
+          "direction": "in",
+          "width": 5
+        }
+      ],
+      "parent": "array"
+    },
+    {
+      "id": "bank0",
+      "colorRole": "storage",
+      "label": "共享 SRAM A",
+      "ports": [
+        {
+          "id": "i_load0",
+          "direction": "in",
+          "width": 32
+        },
+        {
+          "id": "o_op0",
+          "direction": "out",
+          "width": 32
+        },
+        {
+          "id": "o_op2",
+          "direction": "out",
+          "width": 32
+        }
+      ],
+      "parent": "array"
+    },
+    {
+      "id": "bank1",
+      "colorRole": "storage",
+      "label": "共享 SRAM B",
+      "ports": [
+        {
+          "id": "i_load1",
+          "direction": "in",
+          "width": 32
+        },
+        {
+          "id": "o_op1",
+          "direction": "out",
+          "width": 32
+        },
+        {
+          "id": "o_op3",
+          "direction": "out",
+          "width": 32
+        }
+      ],
+      "parent": "array"
+    },
+    {
+      "id": "pe0",
+      "colorRole": "compute",
+      "label": "计算单元 PE 0",
+      "ports": [
+        {
+          "id": "i_job0",
+          "direction": "in",
+          "width": 32
+        },
+        {
+          "id": "i_op0",
+          "direction": "in",
+          "width": 32
+        },
+        {
+          "id": "o_out0",
+          "direction": "out",
+          "width": 40
+        }
+      ],
+      "parent": "array"
+    },
+    {
+      "id": "pe1",
+      "colorRole": "compute",
+      "label": "计算单元 PE 1",
+      "ports": [
+        {
+          "id": "i_job1",
+          "direction": "in",
+          "width": 32
+        },
+        {
+          "id": "i_op1",
+          "direction": "in",
+          "width": 32
+        },
+        {
+          "id": "o_out1",
+          "direction": "out",
+          "width": 40
+        }
+      ],
+      "parent": "array"
+    },
+    {
+      "id": "pe2",
+      "colorRole": "compute",
+      "label": "计算单元 PE 2",
+      "ports": [
+        {
+          "id": "i_job2",
+          "direction": "in",
+          "width": 32
+        },
+        {
+          "id": "i_op2",
+          "direction": "in",
+          "width": 32
+        },
+        {
+          "id": "o_out2",
+          "direction": "out",
+          "width": 40
+        }
+      ],
+      "parent": "array"
+    },
+    {
+      "id": "pe3",
+      "colorRole": "compute",
+      "label": "计算单元 PE 3",
+      "ports": [
+        {
+          "id": "i_job3",
+          "direction": "in",
+          "width": 32
+        },
+        {
+          "id": "i_op3",
+          "direction": "in",
+          "width": 32
+        },
+        {
+          "id": "o_out3",
+          "direction": "out",
+          "width": 40
+        }
+      ],
+      "parent": "array"
+    },
+    {
+      "id": "acc0",
+      "colorRole": "compute",
+      "label": "累加器 0",
+      "ports": [
+        {
+          "id": "i_out0",
+          "direction": "in",
+          "width": 40
+        },
+        {
+          "id": "o_sum0",
+          "direction": "out",
+          "width": 40
+        }
+      ],
+      "parent": "array"
+    },
+    {
+      "id": "acc1",
+      "colorRole": "compute",
+      "label": "累加器 1",
+      "ports": [
+        {
+          "id": "i_out1",
+          "direction": "in",
+          "width": 40
+        },
+        {
+          "id": "o_sum1",
+          "direction": "out",
+          "width": 40
+        }
+      ],
+      "parent": "array"
+    },
+    {
+      "id": "acc2",
+      "colorRole": "compute",
+      "label": "累加器 2",
+      "ports": [
+        {
+          "id": "i_out2",
+          "direction": "in",
+          "width": 40
+        },
+        {
+          "id": "o_sum2",
+          "direction": "out",
+          "width": 40
+        }
+      ],
+      "parent": "array"
+    },
+    {
+      "id": "acc3",
+      "colorRole": "compute",
+      "label": "累加器 3",
+      "ports": [
+        {
+          "id": "i_out3",
+          "direction": "in",
+          "width": 40
+        },
+        {
+          "id": "o_sum3",
+          "direction": "out",
+          "width": 40
+        }
+      ],
+      "parent": "array"
+    },
+    {
+      "id": "reduce0",
+      "colorRole": "compute",
+      "label": "归约 0 / 1",
+      "ports": [
+        {
+          "id": "i_sum0",
+          "direction": "in",
+          "width": 40
+        },
+        {
+          "id": "i_sum1",
+          "direction": "in",
+          "width": 40
+        },
+        {
+          "id": "o_even",
+          "direction": "out",
+          "width": 41
+        }
+      ],
+      "parent": "array"
+    },
+    {
+      "id": "reduce1",
+      "colorRole": "compute",
+      "label": "归约 2 / 3",
+      "ports": [
+        {
+          "id": "i_sum2",
+          "direction": "in",
+          "width": 40
+        },
+        {
+          "id": "i_sum3",
+          "direction": "in",
+          "width": 40
+        },
+        {
+          "id": "o_odd",
+          "direction": "out",
+          "width": 41
+        }
+      ],
+      "parent": "array"
+    },
+    {
+      "id": "merge",
+      "colorRole": "data",
+      "label": "输出归并",
+      "ports": [
+        {
+          "id": "i_even",
+          "direction": "in",
+          "width": 41
+        },
+        {
+          "id": "i_odd",
+          "direction": "in",
+          "width": 41
+        },
+        {
+          "id": "o_result",
+          "direction": "out",
+          "width": 42
+        }
+      ],
+      "parent": "array"
+    },
+    {
+      "id": "fifo",
+      "colorRole": "storage",
+      "label": "结果 FIFO",
+      "ports": [
+        {
+          "id": "i_result",
+          "direction": "in",
+          "width": 42
+        },
+        {
+          "id": "o_burst_out",
+          "direction": "out",
+          "width": 42
+        },
+        {
+          "id": "o_credits",
+          "direction": "out",
+          "width": 5
+        }
+      ]
+    },
+    {
+      "id": "writer",
+      "colorRole": "data",
+      "label": "回写 DMA",
+      "ports": [
+        {
+          "id": "i_burst_out",
+          "direction": "in",
+          "width": 42
+        },
+        {
+          "id": "o_done",
+          "direction": "out",
+          "width": 1
+        }
+      ]
+    },
+    {
+      "id": "mon",
+      "colorRole": "status",
+      "label": "完成计数",
+      "ports": [
+        {
+          "id": "i_done",
+          "direction": "in",
+          "width": 1
+        },
+        {
+          "id": "o_irq",
+          "direction": "out",
+          "width": 1
+        }
+      ]
+    },
+    {
+      "id": "array",
+      "colorRole": "neutral",
+      "label": "并行计算子系统",
+      "ports": []
+    }
+  ],
+  "edges": [
+    {
+      "id": "burst",
+      "source": "host.o_burst",
+      "target": "dma.i_burst",
+      "label": "描述符",
+      "kind": "data"
+    },
+    {
+      "id": "tile",
+      "source": "dma.o_tile",
+      "target": "issue.i_tile",
+      "label": "任务",
+      "kind": "data"
+    },
+    {
+      "id": "load0",
+      "source": "dma.o_load0",
+      "target": "bank0.i_load0",
+      "label": "写 bank A",
+      "kind": "data"
+    },
+    {
+      "id": "load1",
+      "source": "dma.o_load1",
+      "target": "bank1.i_load1",
+      "label": "写 bank B",
+      "kind": "data"
+    },
+    {
+      "id": "job0",
+      "source": "issue.o_job0",
+      "target": "pe0.i_job0",
+      "label": "发射 0",
+      "kind": "data"
+    },
+    {
+      "id": "op0",
+      "source": "bank0.o_op0",
+      "target": "pe0.i_op0",
+      "label": "操作数",
+      "kind": "data"
+    },
+    {
+      "id": "out0",
+      "source": "pe0.o_out0",
+      "target": "acc0.i_out0",
+      "label": "部分和",
+      "kind": "data"
+    },
+    {
+      "id": "sum0",
+      "source": "acc0.o_sum0",
+      "target": "reduce0.i_sum0",
+      "label": "累加值",
+      "kind": "data"
+    },
+    {
+      "id": "job1",
+      "source": "issue.o_job1",
+      "target": "pe1.i_job1",
+      "label": "发射 1",
+      "kind": "data"
+    },
+    {
+      "id": "op1",
+      "source": "bank1.o_op1",
+      "target": "pe1.i_op1",
+      "label": "操作数",
+      "kind": "data"
+    },
+    {
+      "id": "out1",
+      "source": "pe1.o_out1",
+      "target": "acc1.i_out1",
+      "label": "部分和",
+      "kind": "data"
+    },
+    {
+      "id": "sum1",
+      "source": "acc1.o_sum1",
+      "target": "reduce0.i_sum1",
+      "label": "累加值",
+      "kind": "data"
+    },
+    {
+      "id": "job2",
+      "source": "issue.o_job2",
+      "target": "pe2.i_job2",
+      "label": "发射 2",
+      "kind": "data"
+    },
+    {
+      "id": "op2",
+      "source": "bank0.o_op2",
+      "target": "pe2.i_op2",
+      "label": "操作数",
+      "kind": "data"
+    },
+    {
+      "id": "out2",
+      "source": "pe2.o_out2",
+      "target": "acc2.i_out2",
+      "label": "部分和",
+      "kind": "data"
+    },
+    {
+      "id": "sum2",
+      "source": "acc2.o_sum2",
+      "target": "reduce1.i_sum2",
+      "label": "累加值",
+      "kind": "data"
+    },
+    {
+      "id": "job3",
+      "source": "issue.o_job3",
+      "target": "pe3.i_job3",
+      "label": "发射 3",
+      "kind": "data"
+    },
+    {
+      "id": "op3",
+      "source": "bank1.o_op3",
+      "target": "pe3.i_op3",
+      "label": "操作数",
+      "kind": "data"
+    },
+    {
+      "id": "out3",
+      "source": "pe3.o_out3",
+      "target": "acc3.i_out3",
+      "label": "部分和",
+      "kind": "data"
+    },
+    {
+      "id": "sum3",
+      "source": "acc3.o_sum3",
+      "target": "reduce1.i_sum3",
+      "label": "累加值",
+      "kind": "data"
+    },
+    {
+      "id": "even",
+      "source": "reduce0.o_even",
+      "target": "merge.i_even",
+      "label": "归约值 A",
+      "kind": "data"
+    },
+    {
+      "id": "odd",
+      "source": "reduce1.o_odd",
+      "target": "merge.i_odd",
+      "label": "归约值 B",
+      "kind": "data"
+    },
+    {
+      "id": "result",
+      "source": "merge.o_result",
+      "target": "fifo.i_result",
+      "label": "归并结果",
+      "kind": "data"
+    },
+    {
+      "id": "burst_out",
+      "source": "fifo.o_burst_out",
+      "target": "writer.i_burst_out",
+      "label": "结果数据",
+      "kind": "data"
+    },
+    {
+      "id": "done",
+      "source": "writer.o_done",
+      "target": "mon.i_done",
+      "label": "完成",
+      "kind": "control"
+    },
+    {
+      "id": "credits",
+      "source": "fifo.o_credits",
+      "target": "issue.i_credits",
+      "label": "队列额度",
+      "kind": "feedback"
+    },
+    {
+      "id": "irq",
+      "source": "mon.o_irq",
+      "target": "host.i_irq",
+      "label": "完成中断",
+      "kind": "feedback"
+    }
+  ],
+  "views": [
+    {
+      "id": "array-dataflow",
+      "title": "任务分发、共享存储及返回通道",
+      "boxes": [
+        {
+          "node": "host"
+        },
+        {
+          "node": "dma"
+        },
+        {
+          "node": "issue"
+        },
+        {
+          "node": "bank0"
+        },
+        {
+          "node": "bank1"
+        },
+        {
+          "node": "pe0"
+        },
+        {
+          "node": "pe1"
+        },
+        {
+          "node": "pe2"
+        },
+        {
+          "node": "pe3"
+        },
+        {
+          "node": "acc0"
+        },
+        {
+          "node": "acc1"
+        },
+        {
+          "node": "acc2"
+        },
+        {
+          "node": "acc3"
+        },
+        {
+          "node": "reduce0"
+        },
+        {
+          "node": "reduce1"
+        },
+        {
+          "node": "merge"
+        },
+        {
+          "node": "fifo"
+        },
+        {
+          "node": "writer"
+        },
+        {
+          "node": "mon"
+        }
+      ]
+    }
+  ]
+}

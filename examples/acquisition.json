@@ -1,0 +1,455 @@
+{
+  "title": "跨时钟域样本采集链",
+  "description": "教学设计。生产端可暂停。数据事务仅在所属时钟的上升沿且 valid 与 ready 同时有效时完成。32 位表示载荷位数，valid 独立；每侧的 ready 只在该侧时钟域有效。",
+  "evidence": {
+    "*": {
+      "status": "design",
+      "note": "本例为构造的教学规格。载荷 32 位，FIFO 深度 16，带绕回位的指针宽度 5，两个独立时钟域。"
+    }
+  },
+  "nodes": [
+    {
+      "id": "producer",
+      "colorRole": "interface",
+      "label": "样本生产端\n写时钟 wr_clk",
+      "domain": "wr_clk",
+      "description": "当 valid=1 且 ready=0 时保持当前载荷和 valid。",
+      "ports": [
+        {
+          "id": "samples",
+          "direction": "out",
+          "width": 32,
+          "protocol": "payload+valid"
+        },
+        {
+          "id": "ready",
+          "direction": "in",
+          "width": 1,
+          "protocol": "ready"
+        }
+      ]
+    },
+    {
+      "id": "async_fifo",
+      "colorRole": "storage",
+      "label": "异步 FIFO\n16 项 × 32 位",
+      "domain": "wr_clk / rd_clk",
+      "description": "双口存储保存样本，两侧按各自时钟握手。满时停止接收，空时读侧 valid 无效。",
+      "ports": [
+        {
+          "id": "wr_data",
+          "direction": "in",
+          "width": 32,
+          "protocol": "payload+valid"
+        },
+        {
+          "id": "wr_ready",
+          "direction": "out",
+          "width": 1,
+          "protocol": "ready"
+        },
+        {
+          "id": "rd_data",
+          "direction": "out",
+          "width": 32,
+          "protocol": "payload+valid"
+        },
+        {
+          "id": "rd_ready",
+          "direction": "in",
+          "width": 1,
+          "protocol": "ready"
+        }
+      ],
+      "depth": 16,
+      "evidence": {
+        "depth": {
+          "status": "design",
+          "note": "示例指定深度 16 项。"
+        },
+        "resource": {
+          "status": "unknown",
+          "note": "教学规格没有指定 BRAM、LUTRAM 或寄存器映射。"
+        }
+      }
+    },
+    {
+      "id": "consumer",
+      "colorRole": "interface",
+      "label": "样本消费端\n读时钟 rd_clk",
+      "domain": "rd_clk",
+      "description": "拉低 ready 可使读侧暂停。",
+      "ports": [
+        {
+          "id": "samples",
+          "direction": "in",
+          "width": 32,
+          "protocol": "payload+valid"
+        },
+        {
+          "id": "ready",
+          "direction": "out",
+          "width": 1,
+          "protocol": "ready"
+        }
+      ]
+    },
+    {
+      "id": "write_ptr",
+      "colorRole": "control",
+      "label": "写指针 / 满判断\nwr_clk",
+      "domain": "wr_clk",
+      "description": "写握手使写指针推进；同步后的读指针用于写侧满判断。",
+      "ports": [
+        {
+          "id": "gray",
+          "direction": "out",
+          "width": 5,
+          "protocol": "gray-pointer"
+        },
+        {
+          "id": "rgray_sync",
+          "direction": "in",
+          "width": 5,
+          "protocol": "gray-pointer"
+        }
+      ],
+      "parent": "async_fifo"
+    },
+    {
+      "id": "read_ptr",
+      "colorRole": "control",
+      "label": "读指针 / 空判断\nrd_clk",
+      "domain": "rd_clk",
+      "description": "读握手使读指针推进；同步后的写指针用于读侧空判断。",
+      "ports": [
+        {
+          "id": "gray",
+          "direction": "out",
+          "width": 5,
+          "protocol": "gray-pointer"
+        },
+        {
+          "id": "wgray_sync",
+          "direction": "in",
+          "width": 5,
+          "protocol": "gray-pointer"
+        }
+      ],
+      "parent": "async_fifo"
+    },
+    {
+      "id": "sync_w",
+      "colorRole": "clock",
+      "label": "两级同步器\nrd_clk",
+      "domain": "rd_clk",
+      "description": "在 rd_clk 上同步来自写域的 Gray 写指针。",
+      "ports": [
+        {
+          "id": "d",
+          "direction": "in",
+          "width": 5,
+          "protocol": "gray-pointer"
+        },
+        {
+          "id": "q",
+          "direction": "out",
+          "width": 5,
+          "protocol": "gray-pointer"
+        }
+      ],
+      "parent": "async_fifo"
+    },
+    {
+      "id": "sync_r",
+      "colorRole": "clock",
+      "label": "两级同步器\nwr_clk",
+      "domain": "wr_clk",
+      "description": "在 wr_clk 上同步来自读域的 Gray 读指针。",
+      "ports": [
+        {
+          "id": "d",
+          "direction": "in",
+          "width": 5,
+          "protocol": "gray-pointer"
+        },
+        {
+          "id": "q",
+          "direction": "out",
+          "width": 5,
+          "protocol": "gray-pointer"
+        }
+      ],
+      "parent": "async_fifo"
+    }
+  ],
+  "edges": [
+    {
+      "id": "write_data",
+      "source": "producer.samples",
+      "target": "async_fifo.wr_data",
+      "label": "写入数据 / valid",
+      "kind": "data"
+    },
+    {
+      "id": "write_ready",
+      "source": "async_fifo.wr_ready",
+      "target": "producer.ready",
+      "label": "写侧 ready",
+      "kind": "control"
+    },
+    {
+      "id": "read_data",
+      "source": "async_fifo.rd_data",
+      "target": "consumer.samples",
+      "label": "读出数据 / valid",
+      "kind": "data"
+    },
+    {
+      "id": "read_ready",
+      "source": "consumer.ready",
+      "target": "async_fifo.rd_ready",
+      "label": "读侧 ready",
+      "kind": "control"
+    },
+    {
+      "id": "w_to_sync",
+      "source": "write_ptr.gray",
+      "target": "sync_w.d",
+      "label": "5 位 Gray 写指针",
+      "kind": "cdc"
+    },
+    {
+      "id": "w_to_read",
+      "source": "sync_w.q",
+      "target": "read_ptr.wgray_sync",
+      "label": "同步后写指针",
+      "kind": "control"
+    },
+    {
+      "id": "r_to_sync",
+      "source": "read_ptr.gray",
+      "target": "sync_r.d",
+      "label": "5 位 Gray 读指针",
+      "kind": "cdc"
+    },
+    {
+      "id": "r_to_write",
+      "source": "sync_r.q",
+      "target": "write_ptr.rgray_sync",
+      "label": "同步后读指针",
+      "kind": "control"
+    }
+  ],
+  "views": [
+    {
+      "id": "overview",
+      "title": "采集链与两侧握手",
+      "width": 1000,
+      "height": 320,
+      "boxes": [
+        {
+          "node": "producer",
+          "x": 54,
+          "y": 123,
+          "w": 180,
+          "h": 76
+        },
+        {
+          "node": "async_fifo",
+          "x": 400,
+          "y": 123,
+          "w": 200,
+          "h": 76
+        },
+        {
+          "node": "consumer",
+          "x": 766,
+          "y": 123,
+          "w": 180,
+          "h": 76
+        }
+      ],
+      "links": [
+        {
+          "edge": "write_data",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 317,
+          "labelY": 144
+        },
+        {
+          "edge": "write_ready",
+          "fromSide": "top",
+          "toSide": "top",
+          "points": [
+            [
+              500,
+              80
+            ],
+            [
+              144,
+              80
+            ]
+          ],
+          "labelX": 322,
+          "labelY": 65
+        },
+        {
+          "edge": "read_data",
+          "fromSide": "right",
+          "toSide": "left",
+          "labelX": 683,
+          "labelY": 144
+        },
+        {
+          "edge": "read_ready",
+          "fromSide": "bottom",
+          "toSide": "bottom",
+          "points": [
+            [
+              856,
+              255
+            ],
+            [
+              500,
+              255
+            ]
+          ],
+          "labelX": 678,
+          "labelY": 240
+        }
+      ],
+      "explanation": {
+        "question": "一个样本什么时候写入，又在什么时候被读走？",
+        "steps": [
+          {
+            "edges": [
+              "write_data",
+              "write_ready"
+            ],
+            "text": "生产端给出载荷和 valid。写时钟上升沿同时采到 valid 与写侧 ready 时，FIFO 接收这一项。写侧暂停期间，生产端保持同一拍数据。"
+          },
+          {
+            "edges": [
+              "read_data",
+              "read_ready"
+            ],
+            "text": "FIFO 在读域指示数据有效。消费端在读时钟上升沿以 ready 接受队首项。若消费端暂停，队首保持，尚有空间时写侧仍可接收后续样本。"
+          }
+        ],
+        "boundary": "本例选用可暂停的生产端和 16 项 × 32 位 FIFO。两个时钟独立，写入与读出之间没有固定的拍数关系。"
+      }
+    },
+    {
+      "id": "fifo-cdc",
+      "title": "异步 FIFO 内部的指针跨域",
+      "width": 1000,
+      "height": 360,
+      "boxes": [
+        {
+          "node": "write_ptr",
+          "x": 54,
+          "y": 142,
+          "w": 180,
+          "h": 66
+        },
+        {
+          "node": "read_ptr",
+          "x": 766,
+          "y": 142,
+          "w": 180,
+          "h": 66
+        },
+        {
+          "node": "sync_w",
+          "x": 400,
+          "y": 62,
+          "w": 200,
+          "h": 60
+        },
+        {
+          "node": "sync_r",
+          "x": 400,
+          "y": 248,
+          "w": 200,
+          "h": 60
+        }
+      ],
+      "links": [
+        {
+          "edge": "w_to_sync",
+          "fromSide": "top",
+          "toSide": "left",
+          "points": [
+            [
+              144,
+              92
+            ]
+          ],
+          "labelX": 272,
+          "labelY": 76
+        },
+        {
+          "edge": "w_to_read",
+          "fromSide": "right",
+          "toSide": "top",
+          "points": [
+            [
+              856,
+              92
+            ]
+          ],
+          "labelX": 728,
+          "labelY": 76
+        },
+        {
+          "edge": "r_to_sync",
+          "fromSide": "bottom",
+          "toSide": "right",
+          "points": [
+            [
+              856,
+              278
+            ]
+          ],
+          "labelX": 728,
+          "labelY": 262
+        },
+        {
+          "edge": "r_to_write",
+          "fromSide": "left",
+          "toSide": "bottom",
+          "points": [
+            [
+              144,
+              278
+            ]
+          ],
+          "labelX": 272,
+          "labelY": 262
+        }
+      ],
+      "explanation": {
+        "question": "载荷留在存储体中，两侧如何知道何时可以继续？",
+        "steps": [
+          {
+            "edges": [
+              "w_to_sync",
+              "w_to_read"
+            ],
+            "text": "写侧推进写指针，将其 Gray 表示送到读域的同步级。读域结合本地读指针和同步后的写位置判断可读状态。"
+          },
+          {
+            "edges": [
+              "r_to_sync",
+              "r_to_write"
+            ],
+            "text": "读侧取走队首并更新读指针，反方向的同步级把读位置送回写侧。写侧结合本地写指针判定空间，释放写侧回压。"
+          }
+        ],
+        "boundary": "同步的是 5 位指针，32 位载荷保存在双口存储体。该图给出设计机制，具体同步约束和时序收敛需按目标工程检查。"
+      }
+    }
+  ]
+}
