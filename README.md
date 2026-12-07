@@ -2,18 +2,19 @@
 
 Blockwright 是面向 FPGA、SoC、板级电路和 AI 系统的可编辑工程绘图技能，覆盖五类二十种图。它能从需求、RTL、文档、简图或多页 Visio 提取设计关系，在同一组视图中解释模块连接、时钟与复位、数据通路、流水线和接口时序。默认交付紧凑的高信息密度 PowerPoint 彩图，Word 优先配 Visio，按需使用 draw.io 或 SVG，支持联网补证与断点续作。
 
-**v1.0.0**　[二十种图的选择与验收](references/diagram-catalog.md) · [版本发布说明](RELEASES.md)
+**v1.1.0**　[二十种图的选择与验收](references/diagram-catalog.md) · [版本发布说明](RELEASES.md)
 
-下图的 E6 沿同时读出旧队首、写入新数据，沿后占用量仍为 4。同一页可以核对握手条件、槽位和波形。
+下图将双时钟 FIFO、读写控制区、指针同步器和触发器放在同一页。沿写指针跨入读域内的虚线框，经过两级寄存器，可以一直读到空判定。读写两侧共用一份存储阵列。
 
-![满队列同时读写，握手通路、槽位快照与逐拍波形对照](examples/fifo-boundary.svg)
+![异步 FIFO 的四层归属、两个同步器和跨域指针连线](examples/nested-fifo.svg)
 
-[查看示例模型](examples/fifo-boundary.json) · [下载可编辑的 PowerPoint](examples/fifo-boundary.pptx)
+[编辑 FIFO 的 PowerPoint 原生组合](examples/nested-fifo.pptx) · [查看端口、连线和分层模型](examples/nested-fifo.json) · [对照另一教学例的满边界读写波形](examples/fifo-boundary.svg)
 
-### 从这两份主稿开始
+### 可直接编辑的主稿
 
 | 要解决的问题 | 可编辑示例 | 从哪一处读起 |
 |---|---|---|
+| 一个 FIFO 由哪些单元组成，两侧如何获知对端指针？ | [多层嵌套 FIFO · PowerPoint](examples/nested-fifo.pptx) · [源模型](examples/nested-fifo.json) | 从最外层 FIFO 进入读写控制和同步器，沿指针穿过两级寄存器，再追到本域判定；两侧共用一份 RAM。 |
 | 一笔采样怎样从 PL 进入内存，软件怎样得知完成？ | [PS/PL 采集系统 · 六页架构图](examples/architecture-family.pptx) · [模型生成器](examples/architecture-family.py) | 先看总图，再按同一组端口追踪互连、双时钟 FIFO、两域复位和完成中断。 |
 | 加法器饱和时输出什么，下游暂停会不会覆盖结果？ | [饱和数据通路与两级流水 · 两页](examples/logic-functions-pipeline.pptx) · [模型和逐拍数据](examples/logic-functions-pipeline.json) | 第一页对照 255+0 和 255+1，第二页核对 E3 停顿与 E4 同拍送出、推进和接收。 |
 

@@ -5,6 +5,7 @@ import base64
 import json
 import math
 import posixpath
+import re
 import sys
 import xml.etree.ElementTree as ET
 import zlib
@@ -36,6 +37,23 @@ def arrowheads(source, target, extra=False):
             "arrow_at_target_only": target and not source and not extra}
 
 
+def pptx_owners(content):
+    """Read group membership from the actual OOXML tree, independent of glue IDs."""
+    owners = {}
+    tree = content.find(P+"spTree")
+    for parent in (tree, *tree.iter(P+"grpSp")):
+        parent_name = None
+        if parent is not tree:
+            prop = parent.find(f"{P}nvGrpSpPr/{P}cNvPr")
+            parent_name = prop.get("name", "") if prop is not None else ""
+        for child in parent:
+            prop = child.find("./*/" + P + "cNvPr")
+            if prop is not None:
+                name = prop.get("name", "")
+                owners[name] = "#duplicate" if name in owners else parent_name
+    return owners
+
+
 def ppt_slides(archive):
     part = "ppt/presentation.xml"
     deck = ET.fromstring(archive.read(part))
@@ -44,6 +62,7 @@ def ppt_slides(archive):
         slide = ET.fromstring(archive.read(rels[sid.get(R + "id")]))
         content = slide.find(P + "cSld")
         result = page(content.get("name", ""))
+        result["ppt_owners"] = pptx_owners(content)
         lookup, labels, connections, bends = {}, {}, [], {}
         for shape in content.iter():
             if shape.tag not in {P + t for t in ("sp", "cxnSp", "pic", "graphicFrame", "grpSp")}:
@@ -68,7 +87,14 @@ def ppt_slides(archive):
                 lookup[prop.get("id")] = key
                 xf = shape.find(f"{P}spPr/{A}xfrm")
                 geom = [] if xf is None else [c.attrib for c in xf if c.tag in (A+"off", A+"ext")]
-                result["nodes"].append({"id": key, "label": text, "local_emu": geom})
+                dash = shape.find(f"{P}spPr/{A}ln/{A}prstDash")
+                pattern = dash.get("val") if dash is not None else "solid"
+                if shape.find(f"{P}spPr/{A}ln/{A}noFill") is not None:
+                    pattern = "none"
+                elif shape.find(f"{P}spPr/{A}ln/{A}custDash") is not None:
+                    pattern = "custom"
+                result["nodes"].append({"id": key, "label": text, "local_emu": geom,
+                                        "frameLine": "dashed" if pattern in ("dash", "lgDash", "sysDash") else pattern})
             else:
                 result["other"].append(name)
         segments = {}
@@ -141,6 +167,9 @@ def visio_pages(archive):
                 pending.append((sid, record))
             else:
                 lookup[sid] = key
+                pattern = shape.find(f"{V}Cell[@N='LinePattern']")
+                if pattern is not None:
+                    record["frameLine"] = {"1": "solid", "2": "dashed"}.get(pattern.get("V"), "other")
                 record["local_inches"] = {c.get("N"):c.get("V") for c in shape.findall(V+"Cell")
                                           if c.get("N") in ("PinX","PinY","Width","Height")}
                 result["nodes"].append(record)
@@ -172,7 +201,10 @@ def drawio_pages(root):
                 key = cell.get("bwNode", "#"+cid)
                 shapes[cid] = key
                 geom = cell.find("mxGeometry")
+                style = dict(k.split("=",1) for k in cell.get("style","").split(";") if "=" in k)
+                frame_line = "dashed" if style.get("dashed") == "1" else "solid"
                 result["nodes"].append({"id":key,"label":label,"parent":cell.get("parent"),
+                                        "frameLine":"none" if style.get("strokeColor") == "none" else frame_line,
                                         "local_geometry":geom.attrib if geom is not None else {}})
             elif cell.get("edge") == "1":
                 edges.append((cid,label,cell))
@@ -244,7 +276,12 @@ def svg_page(root):
               for g in root.iter(S+"g") if g.get("data-edge-label")}
     for g in root.iter(S+"g"):
         if g.get("data-node"):
-            result["nodes"].append({"id":g.get("data-node"),"label":"\n".join(t.text or "" for t in g.iter(S+"tspan"))})
+            rect = g.find(S+"rect")
+            node = {"id":g.get("data-node"),"label":"\n".join(t.text or "" for t in g.iter(S+"tspan")),
+                    "frameLine":svg_frame_line(rect) if rect is not None else None}
+            if root.get("data-view") is not None:
+                node["svg_box"] = svg_box(g)
+            result["nodes"].append(node)
         if g.get("data-edge"):
             src, dst = g.get("data-source",""), g.get("data-target","")
             key = g.get("data-edge")
@@ -260,6 +297,51 @@ def svg_page(root):
     return result
 
 
+def svg_box(group):
+    """Read the painted outline of a Blockwright node in model coordinates."""
+    shape = next((el for el in group if el.tag in (S+"rect", S+"ellipse", S+"polygon")), None)
+    if shape is None or shape.get("transform") or group.get("transform"):
+        return []
+    try:
+        if shape.tag == S+"rect":
+            return [float(shape.attrib[key]) for key in ("x", "y", "width", "height")]
+        if shape.tag == S+"ellipse":
+            x, y, rx, ry = (float(shape.attrib[k]) for k in ("cx", "cy", "rx", "ry"))
+            return [x-rx, y-ry, 2*rx, 2*ry]
+        points = [tuple(map(float, p.split(","))) for p in shape.get("points", "").split()]
+        if any(len(p) != 2 for p in points):
+            return []
+        xs, ys = zip(*points)
+        return [min(xs), min(ys), max(xs)-min(xs), max(ys)-min(ys)]
+    except (ValueError, KeyError):
+        return []
+
+
+def svg_frame_line(rect):
+    style = dict(rect.attrib)
+    for declaration in rect.get("style", "").split(";"):
+        name, separator, value = declaration.partition(":")
+        if separator:
+            style[name.strip()] = value.strip()
+    if style.get("stroke", "none") == "none":
+        return "none"
+    dash = style.get("stroke-dasharray", "none").strip()
+    if dash == "none":
+        return "solid"
+    lengths = []
+    for item in dash.replace(",", " ").split():
+        match = re.fullmatch(r"(\+?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)(?:px|pt|pc|mm|cm|in|em|ex|%)?", item)
+        if not match:
+            return "unknown"
+        lengths.append(float(match[1]))
+    # SVG repeats odd-length arrays. Zero gaps (and an all-zero pattern) paint continuously.
+    if len(lengths) % 2:
+        lengths *= 2
+    if not any(lengths[1::2]):
+        return "solid"
+    return "dashed" if any(lengths[::2]) else "other"
+
+
 def inspect(path):
     ext = path.suffix.lower()
     if ext in (".vsdx",".pptx"):
@@ -273,10 +355,10 @@ def inspect(path):
     raise ValueError("Expected a PPTX, VSDX, draw.io diagram or SVG")
 
 
-def near_coordinates(actual, expected):
+def near_coordinates(actual, expected, absolute_tolerance=.002):
     try:
         return len(actual) == len(expected) and all(
-            math.isclose(float(a), b, abs_tol=.002, rel_tol=1e-9) for a,b in zip(actual, expected))
+            math.isclose(float(a), b, abs_tol=absolute_tolerance, rel_tol=1e-9) for a,b in zip(actual, expected))
     except (TypeError, ValueError):
         return False
 
@@ -318,6 +400,7 @@ def check_drawio_layout(pg, view, model, nodes, boxes):
 
 
 def compare(pages, model, view_id=None):
+    from export_diagram import visible_frame_lines
     views = [v for v in model["views"] if view_id is None or v["id"]==view_id]
     errors = []
     if not views or len(views)!=len(pages):
@@ -325,11 +408,18 @@ def compare(pages, model, view_id=None):
     nodes = {n["id"]:n for n in model["nodes"]}
     edges = {e["id"]:e for e in model["edges"]}
     for view, pg in zip(views, pages):
+        expected_frames = visible_frame_lines(view, nodes)
         expected_sites = {}
         node_sites = {}
         boxes = {b["node"]:b for b in view["boxes"]}
         if pg.get("grouped_layout"):
             errors.extend(check_drawio_layout(pg, view, model, nodes, boxes))
+        if view.get("nativeGroups") and "ppt_owners" in pg:
+            from export_diagram import pptx_membership, route
+            actual = pg["ppt_owners"]
+            for name, owner in pptx_membership(view, nodes, route(view, model)).items():
+                if name not in actual or actual[name] != owner:
+                    errors.append(f"{view['id']}/{name}: expected PowerPoint owner {owner!r}")
         for link in view["links"]:
             edge = edges[link["edge"]]
             for end, prefix, default in (("source","from","right"),("target","to","left")):
@@ -355,6 +445,14 @@ def compare(pages, model, view_id=None):
                     continue
                 if r["label"].split()!=original.get("label","").split():
                     errors.append(f"{view['id']}/{r['id']}: text differs")
+                if kind=="nodes" and r["id"] in expected_frames and r.get("frameLine") != expected_frames[r["id"]]:
+                    errors.append(f"{view['id']}/{r['id']}: expected frameLine {expected_frames[r['id']]}, found {r.get('frameLine')}")
+                if kind=="nodes" and "svg_box" in r and r["id"] in boxes:
+                    box = boxes[r["id"]]
+                    # Older SVG polygon vertices have six significant digits.
+                    tolerance = max(.002, (box["x"] + box["w"])*1e-5, (box["y"] + box["h"])*1e-5)
+                    if not near_coordinates(r["svg_box"], [box[k] for k in ("x","y","w","h")], tolerance):
+                        errors.append(f"{view['id']}/{r['id']}: SVG box geometry differs or cannot be verified")
                 if kind=="edges":
                     both = original.get("direction") == "both"
                     valid_arrows = (r.get("arrow_at_source") is True and r.get("arrow_at_target") is True

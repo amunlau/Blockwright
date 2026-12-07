@@ -8,7 +8,7 @@ import re
 import sys
 
 from palette import ROLE_COLORS
-from export_diagram import box_layers, route
+from export_diagram import box_layers, drawio_ancestors, route
 
 def string(value):
     return isinstance(value, str) and bool(value.strip())
@@ -87,6 +87,10 @@ def check_hierarchy(nodes, errors):
             errors.append(f"node {name!r}: unknown parent {parent!r}")
         else:
             parents[name] = parent
+    containers = set(parents.values())
+    for name, node in nodes.items():
+        if "frameLine" in node and name not in containers:
+            errors.append(f"node {name!r}.frameLine: only a container with children may set a frame line")
     finished = set()
     for name in parents:
         current = name
@@ -111,6 +115,8 @@ def check_nodes(model, errors):
         if "fill" in node and not (isinstance(node["fill"], str) and
                                    re.fullmatch(r"#[0-9A-Fa-f]{6}",node["fill"])):
             errors.append(f"{path}.fill: use an RGB hex color such as #D6E8B2")
+        if "frameLine" in node and node["frameLine"] not in ("solid", "dashed"):
+            errors.append(f"{path}.frameLine: choose 'solid' or 'dashed'")
         if node.get("symbol","block") not in ("block", "decision", "state"):
             errors.append(f"{path}.symbol: choose block, decision or state")
         check_evidence(node, path, errors)
@@ -183,11 +189,14 @@ def check_views(model, nodes, edges, errors, require_routes):
     for view, path in records(model, "views", "model", errors):
         register(view, "id", path, views, errors)
         require_text(view, "title", path, errors)
+        if "nativeGroups" in view and type(view["nativeGroups"]) is not bool:
+            errors.append(f"{path}.nativeGroups: expected a boolean")
         width, height = view.get("width"), view.get("height")
         bounded = all(number(v) and v > 0 for v in (width, height))
         if not bounded:
             errors.append(f"{path}: canvas width and height must be positive finite numbers")
         boxes, links = {}, {}
+        before_boxes = len(errors)
         for box, p in records(view, "boxes", path, errors):
             name = register(box, "node", p, boxes, errors)
             if name and name not in nodes:
@@ -203,6 +212,16 @@ def check_views(model, nodes, edges, errors, require_routes):
         if hierarchy_valid and boxes.keys() <= nodes.keys():
             frames, _ = box_layers({"boxes": list(boxes.values())}, nodes)
             containers = {box["node"] for box in frames}
+            if view.get("nativeGroups") is True and len(errors) == before_boxes:
+                # A separate callout can skip a level, but a visible parent in a
+                # grouped composition must actually enclose its visible children.
+                chains = drawio_ancestors(boxes, nodes)
+                for name, chain in chains.items():
+                    parent = nodes[name].get("parent")
+                    while parent is not None and parent not in boxes:
+                        parent = nodes[parent].get("parent")
+                    if parent is not None and (not chain or chain[0] != parent):
+                        errors.append(f"{path}: {name!r} must fit inside its visible parent {parent!r}")
         for link, p in records(view, "links", path, errors):
             ref = register(link, "edge", p, links, errors)
             if ref and ref not in edges:

@@ -95,6 +95,17 @@ class WorkflowTests(unittest.TestCase):
         root.write(dest,encoding="utf-8")
         self.assertTrue(compare(inspect(dest),example("board-power.json")))
 
+    def test_svg_detects_a_moved_node_with_stale_connector_endpoints(self):
+        dest = self.export("board-power.json", ".svg")
+        model = example("board-power.json")
+        root = ET.parse(dest)
+        node_id = model["edges"][0]["source"].rsplit(".", 1)[0]
+        rect = root.find(f".//{{*}}g[@data-node='{node_id}']/{{*}}rect")
+        rect.set("x", str(float(rect.get("x")) + 20))
+        root.write(dest, encoding="utf-8")
+        self.assertTrue(any(node_id in error and "SVG box geometry" in error
+                            for error in compare(inspect(dest), model)))
+
     def test_parent_box_behind_internal_link(self):
         graph = {
             "title": "Subsystem", "evidence": {"*": {"status": "design", "note": "Test design"}},

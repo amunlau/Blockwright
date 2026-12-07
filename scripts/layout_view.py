@@ -12,7 +12,7 @@ import sys
 import unicodedata
 
 from check_model import check_model, check_nodes, check_edges, crosses_box, model_warnings, number
-from export_diagram import route as exported_routes
+from export_diagram import drawio_edge_parent, route as exported_routes
 
 
 VECTOR = {"left": (-1, 0), "right": (1, 0), "top": (0, -1), "bottom": (0, 1)}
@@ -293,12 +293,12 @@ def caption_site(a, b, size, side, view, obstacles):
         return (along_center, fixed) if horizontal else (fixed, along_center)
 
 
-def position_labels(view, boxes, links, edges):
+def position_labels(view, boxes, links, edges, *, nesting=None):
     blocked = []
     paths = {edge["id"]: path for edge, _, _, _, path, _ in
              exported_routes(view, {"edges": edges.values()})}
     segments = [(a,b) for path in paths.values() for a,b in zip(path,path[1:])]
-    occupied = list(boxes.values())
+    occupied = [] if nesting else list(boxes.values())
     wire_boxes = list(wire_obstacles(segments))
     sizes = {}
     for key, link in links.items():
@@ -312,6 +312,8 @@ def position_labels(view, boxes, links, edges):
         path, (w,h) = paths[key], sizes[key]
         choices = []
         obstacles = occupied + wire_boxes
+        if nesting:
+            obstacles += nesting.obstacles(edges[key], captions=True)
         for a,b in zip(path,path[1:]):
             length = abs(a[0]-b[0])+abs(a[1]-b[1])
             if length == 0:
@@ -387,7 +389,7 @@ class Router:
         raise ValueError(f"no free orthogonal route from {start} to {end}; adjust locked boxes or enlarge view")
 
 
-def route(view, boxes, links, edges, returns, nodes, tracks):
+def route(view, boxes, links, edges, returns, nodes, tracks, *, nesting=None):
     sides = defaultdict(list)
     for key, link in links.items():
         for node, prefix, side in endpoint_sides(edges[key], link, key in returns):
@@ -409,29 +411,63 @@ def route(view, boxes, links, edges, returns, nodes, tracks):
     for box in boxes.values():
         xs.extend([box["x"]-12, box["x"]+box["w"]+12,box["x"]+box["w"]+30])
         ys.extend([box["y"]-12, box["y"]+box["h"]+12,box["y"]+box["h"]+32])
+    if nesting:
+        for header in nesting.headers.values():
+            ys.append(header["y"] + header["h"] + 8)
+            xs.append(header["x"] + header["w"] + 8)
     for y in tracks.values():
         if y >= H:
             raise ValueError("explicit canvas is too short for the return corridors")
         ys.append(y)
     plans = {}
+    canvas = dict(x=0, y=0, w=W, h=H)
     for key, link in links.items():
         if "points" in link:
             continue
         anchors, stubs = [], []
-        for node, prefix in zip(endpoints(edges[key]), ("from","to")):
+        pair = endpoints(edges[key])
+        owner = drawio_edge_parent(nesting.ancestors, *pair) if nesting else None
+        bounds = boxes[owner] if owner else canvas
+        for idx, (node, prefix) in enumerate(zip(pair, ("from","to"))):
             side = link[prefix+"Side"]
             dot = anchor(boxes[node], side, link.get(prefix+"Pos",.5))
             dx, dy = VECTOR[side]
-            stub = min(max(dot[0]+dx*16, 0),W), min(max(dot[1]+dy*16,0),H)
+            if nesting and node in nesting.ancestors[pair[1-idx]]:
+                dx, dy = -dx, -dy
+            # Keep the escape segment inside the same bounds as its router.
+            # A compact, manually positioned child may have less than 16 units
+            # of clearance before the opposite side of a parent frame.
+            x, y = bounds["x"], bounds["y"]
+            right, bottom = x+bounds["w"], y+bounds["h"]
+            if dx:
+                clearance = right-dot[0] if dx > 0 else dot[0]-x
+            else:
+                clearance = bottom-dot[1] if dy > 0 else dot[1]-y
+            length = min(16, max(0, clearance - (2 if owner else 0)))
+            stub = dot[0]+dx*length, dot[1]+dy*length
             xs.append(stub[0])
             ys.append(stub[1])
             anchors.append(dot)
             stubs.append(stub)
-        plans[key] = anchors, stubs
+        plans[key] = anchors, stubs, owner
     # Leave a small gap around unrelated objects including along shared boundaries.
-    expanded = [dict(x=b["x"]-5, y=b["y"]-5, w=b["w"]+10, h=b["h"]+10) for b in boxes.values()]
-    router = Router([x for x in xs if 0 <= x <= W], [y for y in ys if 0 <= y <= H], expanded)
-    for key,(anchors, stubs) in plans.items():
+    def router_for(obstacles, bounds):
+        x, y = bounds["x"], bounds["y"]
+        expanded = [dict(x=b["x"]-5, y=b["y"]-5, w=b["w"]+10, h=b["h"]+10) for b in obstacles]
+        return Router([v for v in xs if x <= v <= x+bounds["w"]],
+                      [v for v in ys if y <= v <= y+bounds["h"]], expanded)
+    router = router_for(boxes.values(), canvas)
+    shared_tracks = router.used
+    nested_routers = {}
+    for key,(anchors, stubs, owner) in plans.items():
+        if nesting:
+            start, end = endpoints(edges[key])
+            context = (owner, frozenset(nesting.ancestors[start] + nesting.ancestors[end]))
+            if context not in nested_routers:
+                obstacles = nesting.obstacles(edges[key])
+                nested_routers[context] = router_for(obstacles, boxes[owner] if owner else canvas)
+                nested_routers[context].used = shared_tracks
+            router = nested_routers[context]
         a,b = stubs
         stops = [a,b]
         if key in tracks:
@@ -454,6 +490,163 @@ def selected_records(items, key, allowed):
             raise ValueError(f"unknown or repeated {key} {value!r}")
         result[value] = item
     return result
+
+
+class NestedBounds:
+    """Visible ownership and the title regions that must remain clear."""
+    def __init__(self, boxes, nodes, ancestors):
+        self.boxes = boxes
+        self.ancestors = ancestors
+        frames = {parent for chain in ancestors.values() for parent in chain}
+        self.headers = {}
+        for name in frames:
+            b = boxes[name]
+            width, height = heading_size(nodes[name])
+            self.headers[name] = dict(x=b["x"]+4, y=b["y"]+2, w=min(b["w"]-4, width), h=height)
+
+    def obstacles(self, edge, *, captions=False):
+        source, target = endpoints(edge)
+        open_frames = set(self.ancestors[source] + self.ancestors[target])
+        blocked = [box for name, box in self.boxes.items() if name not in open_frames]
+        for name in open_frames:
+            blocked.append(self.headers[name])
+            if captions:
+                # A label attached to a cross-boundary wire must not straddle the frame.
+                b = self.boxes[name]
+                x, y, w, h = (b[k] for k in ("x", "y", "w", "h"))
+                blocked.extend([dict(x=x, y=y, w=w, h=1), dict(x=x, y=y+h-1, w=w, h=1),
+                                dict(x=x, y=y, w=1, h=h), dict(x=x+w-1, y=y, w=1, h=h)])
+        return blocked
+
+
+def heading_size(node):
+    width, height = label_size(node["label"])
+    return math.ceil(width*16/13)+8, math.ceil(height*16/13)+4
+
+
+def visible_ancestors(boxes, nodes):
+    result = {}
+    for name in boxes:
+        chain = []
+        parent = nodes[name].get("parent")
+        while parent is not None:
+            if parent in boxes:
+                chain.append(parent)
+            parent = nodes[parent].get("parent")
+        result[name] = chain
+    return result
+
+
+def place_nested(view, boxes, links, edges, nodes, ancestors, extra_room):
+    """Lay out siblings at each level using edges projected to that level."""
+    children = defaultdict(list)
+    for name, chain in ancestors.items():
+        children[chain[0] if chain else None].append(name)
+    buckets = defaultdict(dict)
+    margins = defaultdict(lambda: dict.fromkeys(VECTOR, 0))
+    for key in links:
+        source, target = endpoints(edges[key])
+        owner = drawio_edge_parent(ancestors, source, target)
+        if owner in (source, target):
+            # Give a frame port an inside gutter for the incoming/outgoing name.
+            fields = ("fromSide", "toSide", "left") if owner == source else ("toSide", "fromSide", "right")
+            port_side, peer_side, default = fields
+            side = links[key].setdefault(port_side, default)
+            if not isinstance(side, str) or side not in VECTOR:
+                raise ValueError(f"{key}: unknown side {side}")
+            links[key].setdefault(peer_side, side)
+            width, height = label_size(edges[key]["label"])
+            margins[owner][side] = max(margins[owner][side], width if side in ("left", "right") else height)
+            continue
+        def member(name):
+            path = [name, *ancestors[name]]
+            return path[-1] if owner is None else path[path.index(owner)-1]
+        a, b = member(source), member(target)
+        if a != b:
+            buckets[owner][key] = {**edges[key], "source": a+".out", "target": b+".in"}
+    # Pins with external peers still consume room on a leaf inside a compound block.
+    if extra_room:
+        counts = defaultdict(int)
+        for key, link in links.items():
+            back = edges[key]["kind"].lower() in ("feedback", "backpressure")
+            for n, _, side in endpoint_sides(edges[key], link, back):
+                counts[n, side] += 1
+        for key in extra_room:
+            edge = edges[key]
+            w, h = label_size(edge["label"])
+            for n, _, side in endpoint_sides(edge, links[key], edge["kind"].lower() in ("feedback","backpressure")):
+                axis, pitch = ("h", h) if side in ("left","right") else ("w", w)
+                if counts[n, side] > 1:
+                    boxes[n][axis] = max(boxes[n].get(axis, 0), (counts[n, side]+1)*(pitch+12))
+    owners = sorted((o for o in children if o is not None), key=lambda o: len(ancestors[o]), reverse=True)
+    for owner in [*owners, None]:
+        peers = {n: boxes[n] for n in children[owner]}
+        projected = buckets[owner]
+        ranks, returns = layers(peers, projected.values(), nodes)
+        local = {}
+        place(local, nodes, peers, ranks, {k: {} for k in projected}, projected, returns, {}, extra_room)
+        if owner is not None:
+            width, height = heading_size(nodes[owner])
+            padding = margins[owner]
+            for box in peers.values():
+                box["x"] += padding["left"]
+                box["y"] += height + padding["top"]
+            frame = boxes[owner]
+            frame["w"] = max(frame.get("w", 0), width+12, local["width"]+padding["left"]+padding["right"])
+            frame["h"] = max(frame.get("h", 0), height+local["height"]+padding["top"]+padding["bottom"])
+        else:
+            view.setdefault("width", local["width"])
+            view.setdefault("height", local["height"])
+    # Local coordinates stay independent of the number of intervening levels.
+    for name in sorted(boxes, key=lambda n: len(ancestors[n])):
+        if ancestors[name]:
+            parent = boxes[ancestors[name][0]]
+            boxes[name]["x"] += parent["x"]
+            boxes[name]["y"] += parent["y"]
+
+
+def layout_nested(model, view, boxes, links, edges, nodes, ancestors, extra_room):
+    positioned = [b for b in boxes.values() if "x" in b or "y" in b]
+    if positioned:
+        if not all(all(number(b.get(k)) for k in ("x","y","w","h")) for b in boxes.values()):
+            raise ValueError(f"{view['id']}: nested layout needs a blank draft or complete x/y/w/h for every visible box; keep the original and complete or unlock the positions in a copy")
+        view.setdefault("width", max(b["x"]+b["w"] for b in positioned)+28)
+        view.setdefault("height", max(b["y"]+b["h"] for b in positioned)+28)
+    else:
+        if any(any(k in link for k in ("points", "labelX", "labelY")) for link in links.values()):
+            raise ValueError(f"{view['id']}: absolute waypoints and labels require positioned boxes in a nested view")
+        for name, box in boxes.items():
+            if any(k in box and not (number(box[k]) and box[k] > 0) for k in ("w", "h")):
+                raise ValueError(f"{name}: invalid box size")
+        place_nested(view, boxes, links, edges, nodes, ancestors, extra_room)
+    partial = {**model, "views":[view]}
+    issues = check_model(partial, require_routes=False)
+    if issues:
+        raise ValueError("\n".join(issues))
+    bounds = NestedBounds(boxes, nodes, ancestors)
+    if positioned:
+        # Keep existing elbows when clear or tied to an authored caption. Two
+        # locked sides by themselves must still permit routing around a blocker.
+        for key, link in links.items():
+            if "points" in link or "fromSide" not in link or "toSide" not in link:
+                continue
+            source, target = endpoints(edges[key])
+            if source == target and link["fromSide"] == link["toSide"] and "labelX" not in link:
+                # Allocate distinct port slots before constructing a same-side feedback loop.
+                continue
+            path = next(exported_routes({**view, "links": [link]}, {"edges": [edges[key]]}))[4]
+            obstacles = bounds.obstacles(edges[key])
+            if "labelX" in link or not any(crosses_box(a, b, box) for a, b in zip(path, path[1:])
+                                           for box in obstacles):
+                link["points"] = [list(p) for p in path[1:-1]]
+    returns = {k for k in links if edges[k]["kind"].lower() in ("feedback","backpressure")}
+    route(view, boxes, links, edges, returns, nodes, {}, nesting=bounds)
+    blocked = position_labels(view, boxes, links, edges, nesting=bounds)
+    if not blocked:
+        issues = check_model(partial) or model_warnings(partial)
+        if issues:
+            raise ValueError("\n".join(issues))
+    return blocked
 
 
 def layout(model, view_id, selection=None):
@@ -495,6 +688,22 @@ def layout(model, view_id, selection=None):
         if errors:
             raise ValueError("\n".join(errors))
         return model
+    if view.get("nativeGroups") is True:
+        ancestors = visible_ancestors(boxes, nodes)
+        if any(ancestors.values()):
+            extra_room = {}
+            for allowance in (24, 60, None):
+                page = deepcopy(view)
+                boxes = {b["node"]: b for b in page["boxes"]}
+                links = {l["edge"]: l for l in page["links"]}
+                blocked = layout_nested(model, page, boxes, links, edges, nodes, ancestors, extra_room)
+                if not blocked:
+                    views[views.index(view)] = page
+                    return model
+                if allowance is None or any("x" in b for b in view["boxes"]):
+                    break
+                extra_room.update(dict.fromkeys(blocked, allowance))
+            raise ValueError(f"{view_id}: no clear caption site for {', '.join(blocked)}; adjust local positions and route in a copy")
     ranks, returns = layers(boxes, [edges[k] for k in links], nodes)
     extra_room = {}
     # Retry from the draft to preserve the author's coordinates and any other pages.

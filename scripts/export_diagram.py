@@ -143,6 +143,7 @@ def write_svg(model, views, path):
     sub(root, "title").text = view.get("title", model.get("title", view["id"]))
     nodes = {node["id"]: node for node in model["nodes"]}
     frames, leaves = box_layers(view, nodes)
+    frame_lines = visible_frame_lines(view, nodes)
     def draw_box(box, container=False):
         node = nodes[box["node"]]
         group = sub(root, "g", **{"data-node": node["id"]})
@@ -150,6 +151,8 @@ def write_svg(model, views, path):
         symbol = node.get("symbol", "block") if not container else "block"
         fill = node_fill(node, container=container)
         paint = {"fill":fill, "stroke":NAVY, "stroke-width":1.5}
+        if node["id"] in frame_lines:
+            paint["stroke-dasharray"] = "6 3.5" if frame_lines[node["id"]] == "dashed" else "none"
         if symbol == "decision":
             sub(group, "polygon", points=" ".join(f"{x+fx*w:g},{y+fy*h:g}" for fx,fy in outline_points(symbol)), **paint)
         elif symbol == "state":
@@ -225,6 +228,16 @@ def drawio_ancestors(boxes, nodes):
     return result
 
 
+def visible_frame_lines(view, nodes):
+    """Only style an instance expanded in place, including across hidden levels."""
+    boxes = {box["node"]: box for box in view["boxes"]}
+    annotated = {key: nodes[key]["frameLine"] for key in boxes if "frameLine" in nodes[key]}
+    if not annotated:
+        return {}
+    ancestors = drawio_ancestors(boxes, nodes)
+    return {key: annotated[key] for chain in ancestors.values() for key in chain if key in annotated}
+
+
 def drawio_edge_parent(ancestors, start, end):
     # mxGraph files a self-loop beside its terminal. A connection to a
     # containing frame belongs inside that frame, including its waypoints.
@@ -250,6 +263,7 @@ def write_drawio(model, views, path):
         # The model uses page coordinates. mxGraph stores children and edge
         # waypoints relative to their enclosing cell, even in nested groups.
         ancestors = drawio_ancestors(boxes, nodes)
+        frame_lines = visible_frame_lines(view, nodes)
         for box in frames + leaves:
             node = nodes[box["node"]]
             parent = next(iter(ancestors[node["id"]]), None)
@@ -257,12 +271,13 @@ def write_drawio(model, views, path):
             container = node["id"] in frame_ids
             fill = node_fill(node, container=container)
             alignment = "verticalAlign=top;align=left;spacingTop=6;spacingLeft=8;" if container else ""
+            border = {"solid": "dashed=0;", "dashed": "dashed=1;dashPattern=4 2;"}.get(frame_lines.get(node["id"]), "")
             symbol = "block" if container else node.get("symbol", "block")
             mx_shape = {"block":"rectangle", "decision":"rhombus", "state":"ellipse"}[symbol]
             s = sub(cells,"mxCell",id="n:"+node["id"],bwNode=node["id"],value=node["label"],
                     vertex=1,parent="n:"+parent if parent is not None else "1",
                     style=f"shape={mx_shape};rounded=0;whiteSpace=wrap;html=0;fillColor={fill};"
-                    f"strokeColor={NAVY};fontColor={text_on(fill)};fontSize=16;{alignment}")
+                    f"strokeColor={NAVY};fontColor={text_on(fill)};fontSize=16;{alignment}{border}")
             sub(s,"mxGeometry",x=box["x"]-ox,y=box["y"]-oy,width=box["w"],height=box["h"],
                 **{"as":"geometry"})
         for edge,start,end,sites,points,label_pos in route(view,model):
@@ -299,9 +314,59 @@ def route_midpoint(points):
     return points[-1]
 
 
+def pptx_membership(view, nodes, routed):
+    """Direct native owner for each generated shape, including connector segments."""
+    boxes = {box["node"]: box for box in view["boxes"]}
+    chains = drawio_ancestors(boxes, nodes)
+    frames = {parent for chain in chains.values() for parent in chain}
+    owners = {}
+    for key, chain in chains.items():
+        parent = "group:" + chain[0] if chain else None
+        if key in frames:
+            # The painted frame is also a genuine connector target inside its group.
+            owners["group:" + key] = parent
+            parent = "group:" + key
+        owners["n:" + key] = parent
+    for edge, start, end, _, points, _ in routed:
+        owner = start if start == end and start in frames else drawio_edge_parent(chains, start, end)
+        parent = "group:" + owner if owner is not None else None
+        key = edge["id"]
+        owners["e:" + key] = parent
+        if edge.get("label"):
+            owners["label:" + key] = parent
+        for i in range(1, len(points) - 1):
+            owners[f"bend:{key}:{i}"] = parent
+            owners[f"segment:{key}:{i + 1}"] = parent
+    return owners
+
+
+def group_pptx_shapes(slide, frames, shapes, owners):
+    """Group existing shapes in their paint order without changing shape IDs."""
+    groups = {}
+    for box in frames:
+        key = box["node"]
+        name = "group:" + key
+        group = slide.shapes.add_group_shape()
+        group.name = name
+        shapes[key]._element.addprevious(group._element)
+        groups[name] = group
+    children = {name: [] for name in groups}
+    for shape in slide.shapes:
+        parent = owners[shape.name]
+        if parent is not None:
+            children[parent].append(shape._element)
+    # Finish each inner group while it is still attached to the slide. Equal
+    # off/chOff and ext/chExt give an identity transform at every level.
+    for name, group in reversed(groups.items()):
+        for element in children[name]:
+            group._element.insert_element_before(element, "p:extLst")
+        group._element.recalculate_extents()
+
+
 def write_pptx(model,views,path):
     from pptx import Presentation
     from pptx.dml.color import RGBColor
+    from pptx.enum.dml import MSO_LINE_DASH_STYLE
     from pptx.enum.shapes import MSO_CONNECTOR, MSO_SHAPE
     from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
     from pptx.oxml.xmlchemy import OxmlElement
@@ -349,6 +414,7 @@ def write_pptx(model,views,path):
         shapes={}
         frames, leaves = box_layers(view,nodes)
         frame_ids = {box["node"] for box in frames}
+        frame_lines = visible_frame_lines(view, nodes)
         for box in frames + leaves:
             node=nodes[box["node"]]
             container = node["id"] in frame_ids
@@ -361,6 +427,9 @@ def write_pptx(model,views,path):
             shape.fill.fore_color.rgb=RGBColor.from_string(fill[1:])
             shape.line.color.rgb=RGBColor.from_string(NAVY[1:])
             shape.line.width=round(1.5*scale)
+            if node["id"] in frame_lines:
+                shape.line.dash_style = (MSO_LINE_DASH_STYLE.DASH if frame_lines[node["id"]] == "dashed"
+                                         else MSO_LINE_DASH_STYLE.SOLID)
             site_list=sites_by_node.get(node["id"],[])
             symbol = "block" if container else node.get("symbol", "block")
             if len(site_list)>4 or symbol != "block":
@@ -434,6 +503,8 @@ def write_pptx(model,views,path):
                 label.shadow.inherit=False
                 label.fill.solid();label.fill.fore_color.rgb=RGBColor.from_string("FFFFFF")
                 style_text(label,text,13*scale/12700)
+        if view.get("nativeGroups") and frames:
+            group_pptx_shapes(slide, frames, shapes, pptx_membership(view, nodes, routed))
     deck.save(path)
 
 

@@ -5,7 +5,8 @@ import xml.etree.ElementTree as ET
 from zipfile import ZipFile, ZIP_DEFLATED
 
 from export_diagram import (BLUE, NAVY, INK, EDGE_COLORS,
-                            box_layers, node_sites, outline_points, sites_xy, route, sub, text_on, xml_bytes)
+                            box_layers, node_sites, outline_points, sites_xy, route, sub, text_on,
+                            visible_frame_lines, xml_bytes)
 from palette import node_fill
 
 
@@ -50,7 +51,7 @@ def shape_record(shapes, num, kind):
                LineStyle=0, FillStyle=0, TextStyle=0)
 
 
-def box_record(shapes, num, box, node, ph, sites, container=False):
+def box_record(shapes, num, box, node, ph, sites, container=False, frame_line=None):
     s = shape_record(shapes,num,"node")
     w,h=box["w"]/PX,box["h"]/PX
     cell(s,"PinX",box["x"]/PX+w/2)
@@ -59,7 +60,8 @@ def box_record(shapes, num, box, node, ph, sites, container=False):
     cell(s,"LocPinX",w/2,"Width/2"); cell(s,"LocPinY",h/2,"Height/2")
     fill = node_fill(node, container=container)
     cell(s,"FillForegnd",fill); cell(s,"FillPattern",1)
-    cell(s,"LineColor",NAVY); cell(s,"LineWeight",1.5/PX); cell(s,"LinePattern",1)
+    cell(s,"LineColor",NAVY); cell(s,"LineWeight",1.5/PX)
+    cell(s,"LinePattern",2 if frame_line == "dashed" else 1)
     cell(s,"VerticalAlign",0 if container else 1)
     if container:
         cell(s,"TopMargin",6/PX)
@@ -185,9 +187,10 @@ def write_vsdx(model,views,path):
         ids={box["node"]: i for i,box in enumerate(view["boxes"],1)}
         frames, leaves = box_layers(view,nodes)
         frame_ids={box["node"] for box in frames}
+        frame_lines = visible_frame_lines(view, nodes)
         for box in frames + leaves:
             uid=box["node"]
-            box_record(shapes,ids[uid],box,nodes[uid],ph,site_map.get(uid,[]),uid in frame_ids)
+            box_record(shapes,ids[uid],box,nodes[uid],ph,site_map.get(uid,[]),uid in frame_ids,frame_lines.get(uid))
         for i,edge in enumerate(routed,len(ids)+1):
             line_record(shapes,connects,i,ids,edge,ph,site_map)
         filename=f"page{number}.xml"

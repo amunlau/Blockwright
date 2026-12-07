@@ -29,8 +29,17 @@ def snapshot(model, view_id):
     for box in view["boxes"]:
         name = box["node"]
         node = nodes[name]
-        fields = design_fields(node, "ports")
+        fields = design_fields(node, "ports", "frameLine")
         fields.setdefault("symbol", "block")
+        # A hidden intermediate instance can move an unchanged leaf into a
+        # different visible group. Compare its model ancestry across both views.
+        ancestors = []
+        parent = node.get("parent")
+        while parent is not None:
+            ancestors.append(parent)
+            parent = nodes[parent].get("parent")
+        if len(ancestors) > 1:
+            fields["parent"] = ancestors
         facts["node", name] = fields
         for port in node["ports"]:
             facts["port", name+"."+port["id"]] = design_fields(port)

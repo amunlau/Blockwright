@@ -10,6 +10,19 @@ from inspect_artifact import compare, inspect
 
 
 class ArchitectureExamples(unittest.TestCase):
+    def test_nested_fifo_deliverables_match_the_model(self):
+        model = json.loads((ROOT / "examples/nested-fifo.json").read_text(encoding="utf-8"))
+        nodes = {node["id"]: node for node in model["nodes"]}
+        self.assertEqual(nodes["ram"]["parent"], "fifo")
+        for synchronizer in ("rsync", "wsync"):
+            self.assertEqual(nodes[synchronizer]["frameLine"], "dashed")
+        for suffix in (".pptx", ".svg"):
+            with self.subTest(suffix=suffix):
+                pages = inspect(ROOT / "examples" / ("nested-fifo" + suffix))
+                self.assertEqual(compare(pages, model), [])
+                if suffix == ".pptx":
+                    self.assertEqual(pages[0]["ppt_owners"]["n:rq2"], "group:rsync")
+
     def test_architecture_deck_matches_the_six_views_and_visible_axi_contract(self):
         model = runpy.run_path(str(ROOT/"examples/architecture-family.py"))["build"]()
         path = ROOT/"examples/architecture-family.pptx"

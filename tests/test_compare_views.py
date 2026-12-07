@@ -84,3 +84,27 @@ class CompareViewsTests(unittest.TestCase):
         new["nodes"][0]["parameters"]["stages"][0] = True
         self.assertEqual(compare(old, new)[0], [
             "node producer.parameters: {'stages': [1, 0.5]} -> {'stages': [True, 0.5]}"])
+
+    def test_frame_line_changes_presentation_only(self):
+        old = json.loads((ROOT / "examples/nested-fifo.json").read_text(encoding="utf-8"))
+        new = copy.deepcopy(old)
+        sync = next(node for node in new["nodes"] if node["id"] == "wsync")
+        sync["frameLine"] = "solid" if sync.get("frameLine") == "dashed" else "dashed"
+        differences, before, after = compare(old, new)
+        self.assertEqual(differences, [])
+        self.assertEqual(before, after)
+
+    def test_reparented_hidden_instance_changes_visible_leaf_ancestry(self):
+        nodes = [dict(id=n, label=n, ports=[]) for n in ("a", "b", "hidden", "ff")]
+        nodes[2]["parent"] = "a"
+        nodes[3]["parent"] = "hidden"
+        boxes = [dict(node="a", x=5, y=5, w=180, h=125),
+                 dict(node="b", x=205, y=5, w=180, h=125),
+                 dict(node="ff", x=30, y=45, w=60, h=40)]
+        view = dict(id="core", title="Core", width=400, height=140,
+                    boxes=boxes, links=[], nativeGroups=True)
+        old = dict(title="Cores", nodes=nodes, edges=[], views=[view])
+        new = copy.deepcopy(old)
+        new["nodes"][2]["parent"] = "b"
+        new["views"][0]["boxes"][2]["x"] = 230
+        self.assertEqual(compare(old, new)[0], ["node ff.parent: ['hidden', 'a'] -> ['hidden', 'b']"])

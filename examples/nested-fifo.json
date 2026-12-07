@@ -1,0 +1,145 @@
+{
+  "title": "异步 FIFO 的分层组成与跨域指针",
+  "description": "教学方案，深度 4、数据宽 8 位，采用独立写时钟、读时钟和首字直通读口。写侧、读侧各使用 3 位二进制指针与已寄存的反射 Gray 指针。每侧按接收域时钟逐位同步对端 Gray 指针；两级均置于相应同步器中。共享存储体在写时钟上升沿按地址写入，读地址组合选通数据。图中 ⁺ 表示由沿前操作计算的下一值。",
+  "evidence": {"*":{"status":"design","note":"本例自定的 4×8 双时钟 FIFO，不复原任何商用 IP。两个域在启动时均复位；运行期间的单域复位与刷新不在本图范围内。"}},
+  "nodes": [
+    {"id":"fifo","label":"异步 FIFO   /   4 项 × 8 位   ·   独立读写时钟   ·   首字直通读口     ｜     虚线框表示接收域的两级同步器","ports":[]},
+    {"id":"wd","label":"写逻辑   ·   wclk","ports":[],"parent":"fifo","fill":"#EDF6FA"},
+    {"id":"rd","label":"读逻辑   ·   rclk","ports":[],"parent":"fifo","fill":"#EDF6F0"},
+    {"id":"ram","label":"共享寄存器阵列  ·  4 × 8 位\n写端按 wclk 采样，读端组合选字","ports":[{"id":"d","direction":"in","width":8},{"id":"q","direction":"out","width":8},{"id":"we","direction":"in","width":1},{"id":"waddr","direction":"in","width":2},{"id":"raddr","direction":"in","width":2}],"parent":"fifo","colorRole":"storage"},
+    {"id":"wp","label":"写接口\nwvalid / wready","ports":[{"id":"wdata","direction":"out","width":8},{"id":"valid","direction":"out","width":1},{"id":"ready","direction":"in","width":1}],"parent":"fifo","colorRole":"interface"},
+    {"id":"rp","label":"读接口\nrvalid / rready","ports":[{"id":"rdata","direction":"in","width":8},{"id":"ready","direction":"out","width":1},{"id":"valid","direction":"in","width":1}],"parent":"fifo","colorRole":"interface"},
+    {"id":"wt","label":"写接受条件\nwfire = wvalid ∧ wready\nwready = ¬wfull","ports":[{"id":"valid","direction":"in","width":1},{"id":"ready","direction":"out","width":1},{"id":"we","direction":"out","width":1},{"id":"fire","direction":"out","width":1},{"id":"full","direction":"in","width":1}],"parent":"wd","colorRole":"control"},
+    {"id":"rt","label":"读接受条件\nrfire = rvalid ∧ rready\nrvalid = ¬rempty","ports":[{"id":"ready","direction":"in","width":1},{"id":"valid","direction":"out","width":1},{"id":"fire","direction":"out","width":1},{"id":"empty","direction":"in","width":1}],"parent":"rd","colorRole":"control"},
+    {"id":"wptr","label":"写指针寄存器\nwbin⁺ = wbin + wfire\nwG⁺ = Gray(wbin⁺)","ports":[{"id":"addr","direction":"out","width":2},{"id":"en","direction":"in","width":1},{"id":"grayNext","direction":"out","width":3},{"id":"grayQ","direction":"out","width":3}],"parent":"wd","colorRole":"data"},
+    {"id":"rptr","label":"读指针寄存器\nrbin⁺ = rbin + rfire\nrG⁺ = Gray(rbin⁺)","ports":[{"id":"addr","direction":"out","width":2},{"id":"en","direction":"in","width":1},{"id":"grayNext","direction":"out","width":3},{"id":"grayQ","direction":"out","width":3}],"parent":"rd","colorRole":"data"},
+    {"id":"full","label":"写满判定与状态寄存器\nwfull⁺ = (wG⁺ == {~R[2:1],R[0]})\n复位值 0","ports":[{"id":"full","direction":"out","width":1},{"id":"local","direction":"in","width":3},{"id":"remote","direction":"in","width":3}],"parent":"wd","colorRole":"decision"},
+    {"id":"empty","label":"读空判定与状态寄存器\nrempty⁺ = (rG⁺ == W)\n复位值 1","ports":[{"id":"empty","direction":"out","width":1},{"id":"local","direction":"in","width":3},{"id":"remote","direction":"in","width":3}],"parent":"rd","colorRole":"decision"},
+    {"id":"rsync","label":"读指针同步器   ·   wclk","ports":[],"parent":"wd","fill":"#EDE6F6","frameLine":"dashed"},
+    {"id":"wsync","label":"写指针同步器   ·   rclk","ports":[],"parent":"rd","fill":"#EDE6F6","frameLine":"dashed"},
+    {"id":"rq1","label":"第一级\nDFF[2:0]","ports":[{"id":"d","direction":"in","width":3},{"id":"q","direction":"out","width":3}],"parent":"rsync","colorRole":"clock"},
+    {"id":"rq2","label":"第二级\nDFF[2:0]","ports":[{"id":"d","direction":"in","width":3},{"id":"q","direction":"out","width":3}],"parent":"rsync","colorRole":"clock"},
+    {"id":"wq1","label":"第一级\nDFF[2:0]","ports":[{"id":"d","direction":"in","width":3},{"id":"q","direction":"out","width":3}],"parent":"wsync","colorRole":"clock"},
+    {"id":"wq2","label":"第二级\nDFF[2:0]","ports":[{"id":"d","direction":"in","width":3},{"id":"q","direction":"out","width":3}],"parent":"wsync","colorRole":"clock"}
+  ],
+  "edges": [
+    {"id":"din","source":"wp.wdata","target":"ram.d","kind":"data","label":"wdata[7:0]"},
+    {"id":"dout","source":"ram.q","target":"rp.rdata","kind":"data","label":"rdata[7:0]"},
+    {"id":"wv","source":"wp.valid","target":"wt.valid","kind":"control","label":"wvalid"},
+    {"id":"wr","source":"wt.ready","target":"wp.ready","kind":"backpressure","label":"wready"},
+    {"id":"rr","source":"rp.ready","target":"rt.ready","kind":"control","label":"rready"},
+    {"id":"rv","source":"rt.valid","target":"rp.valid","kind":"data","label":"rvalid"},
+    {"id":"we","source":"wt.we","target":"ram.we","kind":"control","label":"写使能"},
+    {"id":"wa","source":"wptr.addr","target":"ram.waddr","kind":"data","label":"wbin[1:0]"},
+    {"id":"ra","source":"rptr.addr","target":"ram.raddr","kind":"data","label":"rbin[1:0]"},
+    {"id":"winc","source":"wt.fire","target":"wptr.en","kind":"control","label":"wfire"},
+    {"id":"rinc","source":"rt.fire","target":"rptr.en","kind":"control","label":"rfire"},
+    {"id":"wfull","source":"full.full","target":"wt.full","kind":"feedback","label":"wfull"},
+    {"id":"rempty","source":"empty.empty","target":"rt.empty","kind":"feedback","label":"rempty"},
+    {"id":"wnext","source":"wptr.grayNext","target":"full.local","kind":"data","label":"wG⁺"},
+    {"id":"rnext","source":"rptr.grayNext","target":"empty.local","kind":"data","label":"rG⁺"},
+    {"id":"wcdc","source":"wptr.grayQ","target":"wq1.d","kind":"cdc","label":"wG"},
+    {"id":"rcdc","source":"rptr.grayQ","target":"rq1.d","kind":"cdc","label":"rG"},
+    {"id":"wstage","source":"wq1.q","target":"wq2.d","kind":"cdc","label":"Q1"},
+    {"id":"rstage","source":"rq1.q","target":"rq2.d","kind":"cdc","label":"Q1"},
+    {"id":"rremote","source":"rq2.q","target":"full.remote","kind":"cdc","label":"R = wq2_rgray"},
+    {"id":"wremote","source":"wq2.q","target":"empty.remote","kind":"cdc","label":"W = rq2_wgray"}
+  ],
+  "views": [{
+    "id": "composition",
+    "title": "双时钟 FIFO：写侧和读侧分别决定可用性，共享一份存储体",
+    "nativeGroups": true,
+    "width": 1200,
+    "height": 562,
+    "boxes": [
+      {"node":"fifo","x":8,"y":8,"w":1184,"h":546},
+      {"node":"wd","x":24,"y":186,"w":540,"h":348},
+      {"node":"rd","x":636,"y":186,"w":540,"h":348},
+      {"node":"ram","x":418,"y":58,"w":364,"h":78},
+      {"node":"wp","x":42,"y":64,"w":232,"h":64},
+      {"node":"rp","x":926,"y":64,"w":232,"h":64},
+      {"node":"wt","x":46,"y":232,"w":228,"h":79},
+      {"node":"rt","x":926,"y":232,"w":228,"h":79},
+      {"node":"wptr","x":331,"y":232,"w":210,"h":79},
+      {"node":"rptr","x":659,"y":232,"w":210,"h":79},
+      {"node":"full","x":46,"y":351,"w":330,"h":68},
+      {"node":"empty","x":824,"y":351,"w":330,"h":68},
+      {"node":"rsync","x":276,"y":425,"w":264,"h":91},
+      {"node":"wsync","x":660,"y":425,"w":264,"h":91},
+      {"node":"rq1","x":432,"y":455,"w":90,"h":48},
+      {"node":"rq2","x":291,"y":455,"w":90,"h":48},
+      {"node":"wq1","x":678,"y":455,"w":90,"h":48},
+      {"node":"wq2","x":819,"y":455,"w":90,"h":48}
+    ],
+    "links": [
+      {"edge":"din","fromSide":"right","fromPos":0.5,"toSide":"left","toPos":0.48717948717948717,"labelX":345,"labelY":83},
+      {"edge":"dout","fromSide":"right","fromPos":0.48717948717948717,"toSide":"left","toPos":0.5,"labelX":852,"labelY":83},
+      {"edge":"wv","fromSide":"bottom","fromPos":0.603448275862069,"toSide":"top","toPos":0.5964912280701754,"labelX":158,"labelY":166},
+      {"edge":"wr","fromSide":"top","fromPos":0.8464912280701754,"toSide":"bottom","toPos":0.8491379310344828,"labelX":265,"labelY":166},
+      {"edge":"rr","fromSide":"bottom","fromPos":0.39655172413793105,"toSide":"top","toPos":0.40350877192982454,"labelX":1044,"labelY":166},
+      {"edge":"rv","fromSide":"top","fromPos":0.15350877192982457,"toSide":"bottom","toPos":0.15086206896551724,"labelX":936,"labelY":166},
+      {"edge":"we","fromSide":"right","fromPos":0.20253164556962025,"toSide":"bottom","toPos":0.14285714285714285,"labelX":375,"labelY":143,"points":[[299,248],[299,153],[470,153]]},
+      {"edge":"wa","fromSide":"top","fromPos":0.49523809523809526,"toSide":"bottom","toPos":0.3489010989010989,"labelX":497,"labelY":167,"points":[[435,177],[545,177]]},
+      {"edge":"ra","fromSide":"top","fromPos":0.7857142857142857,"toSide":"bottom","toPos":0.6840659340659341,"labelX":745,"labelY":167,"points":[[824,177],[667,177]]},
+      {"edge":"winc","fromSide":"right","fromPos":0.6582278481012658,"toSide":"left","toPos":0.6582278481012658,"labelX":302,"labelY":273},
+      {"edge":"rinc","fromSide":"left","fromPos":0.6582278481012658,"toSide":"right","toPos":0.6582278481012658,"labelX":899,"labelY":273},
+      {"edge":"wfull","fromSide":"top","fromPos":0.3303030303030303,"toSide":"bottom","toPos":0.4780701754385965,"labelX":182,"labelY":331},
+      {"edge":"rempty","fromSide":"top","fromPos":0.6696969696969697,"toSide":"bottom","toPos":0.5219298245614035,"labelX":1080,"labelY":331},
+      {"edge":"wnext","fromSide":"bottom","fromPos":0.44761904761904764,"toSide":"right","toPos":0.4117647058823529,"labelX":400,"labelY":367,"points":[[425,379]]},
+      {"edge":"rnext","fromSide":"bottom","fromPos":0.5523809523809524,"toSide":"left","toPos":0.4117647058823529,"labelX":800,"labelY":367,"points":[[775,379]]},
+      {"edge":"wcdc","fromSide":"right","fromPos":0.6962025316455697,"toSide":"left","toPos":0.20833333333333334,"labelX":591,"labelY":328,"points":[[578,287],[578,465]]},
+      {"edge":"rcdc","fromSide":"left","fromPos":0.3037974683544304,"toSide":"right","toPos":0.8541666666666666,"labelX":610,"labelY":402,"points":[[622,256],[622,496]]},
+      {"edge":"wstage","fromSide":"right","fromPos":0.5,"toSide":"left","toPos":0.5,"labelX":794,"labelY":468},
+      {"edge":"rstage","fromSide":"left","fromPos":0.5,"toSide":"right","toPos":0.5,"labelX":405,"labelY":468},
+      {"edge":"rremote","fromSide":"left","fromPos":0.5,"toSide":"bottom","toPos":0.3696969696969697,"labelX":222,"labelY":465,"points":[[168,479]]},
+      {"edge":"wremote","fromSide":"right","fromPos":0.5,"toSide":"bottom","toPos":0.6303030303030303,"labelX":977,"labelY":465,"points":[[1032,479]]}
+    ],
+    "explanation": {
+      "question": "为什么写满和读空分别由两个时钟域判断，两边却能访问同一份数据？",
+      "steps": [
+        {
+          "text": "写时钟有效沿且 wvalid 与 wready 同时有效时，按当前写地址写入 8 位数据，写指针同时推进。",
+          "edges": [
+            "wv",
+            "wr",
+            "we",
+            "wa",
+            "din",
+            "winc"
+          ]
+        },
+        {
+          "text": "深度为 4，3 位二进制指针含一位绕回位，图中两位低地址索引共享阵列。读口组合显示当前地址的字，仅在 rvalid 有效时可用；有效读握手推进读指针。",
+          "edges": [
+            "ra",
+            "dout",
+            "rv",
+            "rr",
+            "rinc"
+          ]
+        },
+        {
+          "text": "两侧先寄存本地产生的 Gray 指针，再将它传给对端。对端按自身时钟依次采样两级，先观察写指针经读域两级到达空判定，再反向追读指针到写域。两条线交叉处没有电气接点。",
+          "edges": [
+            "wcdc",
+            "wstage",
+            "wremote",
+            "rcdc",
+            "rstage",
+            "rremote"
+          ]
+        },
+        {
+          "text": "写侧比较下一写 Gray 值和最高两位翻转的同步读 Gray 值，读侧比较下一读 Gray 值和同步写 Gray 值。比较结果各自在本域上升沿写入满、空标志。复位后写满为零、读空为一。",
+          "edges": [
+            "wnext",
+            "rnext",
+            "wfull",
+            "rempty"
+          ]
+        }
+      ],
+      "boundary": "两侧以协调复位启动，各自同步释放；二进制与 Gray 指针以及同步器复位为零，尚未写入的存储值未定义。加法按三位回绕。真实电路还需约束 Gray 总线源寄存器到首级的位间偏斜并进行 CDC 和时序检查。"
+    }
+  }]
+}

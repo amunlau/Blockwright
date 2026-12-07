@@ -68,6 +68,71 @@ def native_colors(path):
 
 
 class ArchitecturePalette(unittest.TestCase):
+    def test_frame_line_round_trip_and_actual_native_style_drift(self):
+        model = example()
+        parent = model["nodes"][0]
+        view = model["views"][0]
+        view["nativeGroups"] = True
+        work = Path(tempfile.gettempdir()) / ("bw-frames-" + uuid.uuid4().hex)
+        work.mkdir()
+        self.addCleanup(shutil.rmtree, work)
+        for ext, writer in ((".svg", write_svg), (".pptx", write_pptx), (".vsdx", write_vsdx), (".drawio", write_drawio)):
+            with self.subTest(format=ext):
+                target = work / ("drawing" + ext)
+                for setting in (None, "solid", "dashed"):
+                    if setting is None:
+                        parent.pop("frameLine", None)
+                    else:
+                        parent["frameLine"] = setting
+                    writer(model, [view], target)
+                    pages = inspect(target)
+                    self.assertEqual(compare(pages, model), [])
+                    border = next(n for n in pages[0]["nodes"] if n["id"] == "subsystem")
+                    self.assertEqual(border["frameLine"], setting or "solid")
+
+                # Alter the actual saved outline; labels, metadata and glue stay untouched.
+                if ext in (".pptx", ".vsdx"):
+                    with ZipFile(target) as z:
+                        parts = {name: z.read(name) for name in z.namelist()}
+                    if ext == ".pptx":
+                        part = "ppt/slides/slide1.xml"
+                        doc = ET.fromstring(parts[part])
+                        shape = next(s for s in doc.iter(P+"sp")
+                                     if s.find(f"{P}nvSpPr/{P}cNvPr").get("name") == "n:subsystem")
+                        shape.find(f"{P}spPr/{A}ln/{A}prstDash").set("val", "solid")
+                    else:
+                        part = "visio/pages/page1.xml"
+                        doc = ET.fromstring(parts[part])
+                        dashed = doc.find(f".//{V}Shape/{V}Cell[@N='LinePattern'][@V='2']")
+                        dashed.set("V", "1")
+                    parts[part] = ET.tostring(doc)
+                    with ZipFile(target, "w") as z:
+                        for name, data in parts.items():
+                            z.writestr(name, data)
+                else:
+                    doc = ET.parse(target)
+                    if ext == ".svg":
+                        doc.find(f".//{S}g[@data-node='subsystem']/{S}rect").set("stroke-dasharray", "none")
+                    else:
+                        shape = doc.find(".//mxCell[@bwNode='subsystem']")
+                        shape.set("style", shape.get("style").replace("dashed=1", "dashed=0"))
+                    doc.write(target, encoding="utf-8")
+                differences = compare(inspect(target), model)
+                self.assertEqual(len(differences), 1)
+                self.assertIn("subsystem: expected frameLine dashed, found solid", differences[0])
+                if ext == ".svg":
+                    rect = doc.find(f".//{S}g[@data-node='subsystem']/{S}rect")
+                    rect.set("stroke-dasharray", "6 3.5")
+                    rect.set("style", "fill: white; stroke-dasharray: 6px 0px")
+                    doc.write(target, encoding="utf-8")
+                    self.assertEqual(compare(inspect(target), model), differences)
+
+                collapsed = dict(view, boxes=[view["boxes"][-1]], links=[])
+                writer(model, [collapsed], target)
+                pages = inspect(target)
+                self.assertEqual(pages[0]["nodes"][0]["frameLine"], "solid")
+                self.assertEqual(compare(pages, dict(model, views=[collapsed])), [])
+
     def test_four_native_files_have_identical_semantic_and_override_colors(self):
         model = example()
         self.assertEqual(check_model(model),[])
