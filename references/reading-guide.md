@@ -27,7 +27,7 @@ python scripts/event_figure.py examples/transaction.json transaction-v1.vsdx
 python scripts/explain_view.py examples/acquisition.json acquisition-reading-v1.md
 ```
 
-对于架构、状态和流程图，可在每个 `view` 上加 `explanation`。其中 `question` 是本页要回答的问题，`steps` 里的每一步含 `text` 和引用可见边标识的 `edges` 数组，纯状态说明可用空数组。`boundary` 说明这张图的有效工况或证据范围。PowerPoint 导出器把说明放在该页讲者备注。Visio 主稿可配同源的 Markdown 图解，写 Word 时将其中的关键一两句放在对应图下。引用了别页的连线会在导出前报错。
+通用模型在需要讲解的 `view` 上写 `explanation`。其中 `question` 是本页要回答的问题，`steps` 里的每一步含 `text` 和引用可见边标识的 `edges` 数组，纯状态说明可用空数组。`boundary` 说明有效工况或证据范围。引用了别页的连线会在导出前报错。PowerPoint 导出器把说明放在该页讲者备注。用 `explain_view.py` 生成整份 Markdown 图解时，每个视图都须有说明。写 Word 时将关键一两句放在对应图下。
 
 事件图的每个 `sequence` 面板声明 `lanes` 与 `events`。消息用 `from/to` 指向参与方，可用 `after` 说明它依赖哪条先前事件。绘图纵距仅代表先后。`occupancy` 面板声明 `duration`、`unit` 与各资源的占用区间 `[start,end)`。同一资源的占用不能重叠。可以逐级列出链路、缓冲区或端口，在同一坐标上对照转发、空闲与等待。空白代表该资源在给定设计轨迹中未登记占用。
 

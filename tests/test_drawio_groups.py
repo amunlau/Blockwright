@@ -93,3 +93,6 @@ class DrawioGroups(unittest.TestCase):
                 point.set("y",str(20+float(point.get("y"))))
         ET.ElementTree(root).write(path)
         self.assertEqual(compare(inspect(path), model), [])
+        # The same flattened file cannot satisfy an explicit grouping request.
+        view["nativeGroups"] = True
+        self.assertTrue(any("parent differs" in e for e in compare(inspect(path), model)))

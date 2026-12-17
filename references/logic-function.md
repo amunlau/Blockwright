@@ -42,13 +42,13 @@
 
 ## 从草图到交付
 
-1. 用[通用模型](model.md)登记组件、方向和跨边界连接。门、MUX、寄存器等可参照[门级模型](../examples/arbiter-round-robin.logic.json)；状态转移和时钟沿可参照[信号图模型](signals.md)。同一工程内标识符稳定，保留原有人工布线与来源记录。
+1. 用[通用模型](model.md)登记组件、方向和跨边界连接。状态机用 `symbol: "state"` 和带条件的有向边，流程判定用 `symbol: "decision"`。需要逐拍复演时，用[信号图模型](signals.md)对照状态寄存器与采样沿。门、MUX、触发器的引脚连接参照[门级模型](../examples/arbiter-round-robin.logic.json)。同一工程内标识符稳定，保留原有人工布线与来源记录。
 2. 在默认的可编辑 PowerPoint 中先排主通路，再排局部返回线、控制和注释。时序采样、状态守卫及位宽变化需要保留为可编辑文字。使用其他后端时按[导出说明](export.md)核对能力和成品。
-3. 分别检查语义、几何、实际渲染。核对上述轨迹和算例，用对应模型的校验器检查可机械判定的字段；在最终使用尺寸复查线头、跨框、文本遮挡和分支。无法从来源确定的端口参数在图注标成假设。需要实现级结论时，使用实际 RTL 或仿真记录复核。
+3. 分别检查语义、几何、实际渲染。用对应模型的校验器检查可机械判定的字段，在最终使用尺寸复查线头、跨框、文本遮挡和分支。来源未给出的端口参数在还原图中标为未知，方案图中注明设计选择。需要实现级结论时，使用实际 RTL 或仿真记录复核。
 
 ### 可直接运行的四种视图
 
-在技能根目录运行下列命令，输出使用新文件名。第二、四行共享[饱和加法器模型](../examples/logic-functions-pipeline.json)，可对照具体事务和 PPT 的讲者备注。[可编辑流水线图](../examples/logic-functions-pipeline.pptx)展示完整的前向和反向路径。第三行采用[事务缓冲状态模型](../examples/buffer-control.json)，其两个状态可与文中三态分帧控制器对照。
+在绘图项目中运行，以下 `scripts/`、`examples/`、`tests/` 替换为技能目录下的实际路径，输出使用新文件名。第二、四行共享[饱和加法器模型](../examples/logic-functions-pipeline.json)，可对照具体事务和 PPT 的讲者备注。[可编辑流水线图](../examples/logic-functions-pipeline.pptx)展示完整的前向和反向路径。第三行采用[事务缓冲状态模型](../examples/buffer-control.json)，其两个状态可与文中三态分帧控制器对照。
 
 ```sh
 python scripts/logic_detail.py examples/arbiter-round-robin.logic.json module-detail.pptx

@@ -1,4 +1,6 @@
 from copy import deepcopy
+import json
+import math
 from pathlib import Path
 import sys
 import unittest
@@ -6,7 +8,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from check_model import check_model, model_warnings
 from export_diagram import drawio_ancestors, route
-from layout_view import layout
+from layout_view import Router, layout
 
 
 def draft():
@@ -24,6 +26,111 @@ def draft():
 
 
 class NestedLayout(unittest.TestCase):
+    def test_blank_nested_route_with_empty_waypoints_still_allocates_pins(self):
+        model = draft()
+        model["edges"] = [dict(id="loop", source="first.o", target="first.i",
+                               kind="feedback", label="loop")]
+        model["views"] = [dict(id="v", links=[dict(edge="loop", points=[])])]
+        result = layout(model, "v")
+        link = result["views"][0]["links"][0]
+        self.assertNotEqual(link["fromPos"], link["toPos"])
+        self.assertTrue(link["points"])
+        self.assertEqual(model_warnings(result), [])
+        self.assertEqual(model["views"][0]["links"][0]["points"], [])
+
+    def test_implicit_control_loop_leaves_room_for_caption_and_respects_pins(self):
+        for symbol in ("block", "state", "decision"):
+            with self.subTest(symbol=symbol):
+                graph = draft()
+                graph["nodes"][4]["symbol"] = symbol
+                graph["edges"] = [dict(id="loop", source="second.o", target="second.i",
+                                       kind="control", label="loop")]
+                graph["views"] = [dict(id="v", links=[dict(edge="loop")])]
+                result = layout(graph, "v", ["registers", "first", "second"])
+                self.assertEqual(check_model(result) + model_warnings(result), [])
+                link = result["views"][0]["links"][0]
+                self.assertIn("labelX", link)
+                if symbol != "block":
+                    self.assertNotEqual(link["fromSide"], link["toSide"])
+                    self.assertEqual((link.get("fromPos", .5), link.get("toPos", .5)), (.5, .5))
+
+    def test_nested_cycle_with_a_second_external_return_has_clear_captions(self):
+        graph = draft()
+        graph["edges"] = [
+            dict(id="fwd", source="first.o", target="second.i", kind="data", label="data"),
+            dict(id="out", source="first.o", target="host.i", kind="feedback", label="out"),
+            dict(id="ack", source="second.o", target="first.i", kind="control", label="data_ready")]
+        result = layout(graph, "v", ["registers", "first", "second", "host"])
+        self.assertEqual(check_model(result) + model_warnings(result), [])
+        self.assertTrue(all("labelX" in link for link in result["views"][0]["links"]))
+
+    def test_fixed_canvas_can_fit_stacked_fifo_without_resizing(self):
+        source = Path(__file__).resolve().parents[1] / "examples" / "nested-fifo.json"
+        graph = json.loads(source.read_text(encoding="utf-8"))
+        graph["views"] = [dict(id="auto", width=1800, height=1000)]
+        result = layout(graph, "auto")
+        view = result["views"][0]
+        self.assertEqual((view["width"], view["height"]), (1800, 1000))
+        self.assertTrue(view["nativeGroups"])
+        self.assertEqual(check_model(result) + model_warnings(result), [])
+        self.assertEqual(len(view["links"]), len(graph["edges"]))
+        graph["views"][0]["width"] = 100
+        with self.assertRaisesRegex(ValueError, "outside canvas"):
+            layout(graph, "auto")
+
+    def test_fifo_keeps_both_domains_and_all_edges_on_a_compact_page(self):
+        source = Path(__file__).resolve().parents[1] / "examples" / "nested-fifo.json"
+        graph = json.loads(source.read_text(encoding="utf-8"))
+        self.assertEqual(layout(graph, "composition"), graph)
+        del graph["views"]
+        result = layout(graph, "auto")
+        view = result["views"][0]
+        self.assertEqual({b["node"] for b in view["boxes"]}, {n["id"] for n in graph["nodes"]})
+        self.assertEqual({link["edge"] for link in view["links"]}, {e["id"] for e in graph["edges"]})
+        self.assertEqual(check_model(result), [])
+        self.assertEqual(model_warnings(result), [])
+        # The single-row nested layout measured 3630 x 506 and 19706 wire units.
+        self.assertLess(view["width"] / view["height"], 3)
+        self.assertLess(view["width"] * view["height"], 3630 * 506)
+        length = sum(math.dist(a, b) for _, _, _, _, path, _ in route(view, result)
+                     for a, b in zip(path, path[1:]))
+        self.assertLess(length, 19706)
+
+    def test_parallel_track_cost_prefers_clearance_over_a_near_coincidence(self):
+        router = Router([0, 100], [0, 2, 10], [])
+        router.find((0, 0), (100, 0))
+        second = router.find((0, 2), (100, 2))
+        self.assertIn((0, 10), second)
+        self.assertIn((100, 10), second)
+
+    def test_blank_draft_groups_visible_ancestors_without_changing_the_selection(self):
+        graph = draft()
+        del graph["views"]
+        for selection in (None, ["system", "registers", "first", "second", "host"]):
+            with self.subTest(selection=selection):
+                result = layout(graph, "inside", selection)
+                view = result["views"][0]
+                self.assertTrue(view.get("nativeGroups"))
+                self.assertEqual(check_model(result), [])
+                self.assertEqual(model_warnings(result), [])
+                self.assertEqual(layout(result, "inside"), result)
+                if selection:
+                    self.assertEqual([b["node"] for b in view["boxes"]], selection)
+        self.assertNotIn("views", graph)
+
+    def test_only_unpositioned_compositions_infer_groups(self):
+        graph = draft()
+        view = graph["views"][0]
+        del view["nativeGroups"]
+        self.assertTrue(layout(graph, "v")["views"][0].get("nativeGroups"))
+        leaves = layout(graph, "v", ["first", "second"])
+        self.assertNotIn("nativeGroups", leaves["views"][0])
+        view["nativeGroups"] = False
+        flat = layout(graph, "v")
+        self.assertIs(flat["views"][0]["nativeGroups"], False)
+        del flat["views"][0]["nativeGroups"]
+        self.assertEqual(layout(flat, "v"), flat)
+
     def test_layout_preserves_ownership_and_internal_wires(self):
         spec = draft()
         result = layout(spec, "v")

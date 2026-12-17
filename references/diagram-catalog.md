@@ -39,7 +39,7 @@
 | 图种 | 生成入口 | 在成图上追什么 |
 |---|---|---|
 | 时序图 | [时序、采样条件与尺寸](signals.md)，`signal_figure.py` | 将沿、前后值和有效窗对齐；用具名事件界定建立/保持及单位，注明规格限值或观测值。 |
-| 接口握手示意图 | [FIFO 满边界](../examples/fifo-boundary.json)，`fifo_boundary.py`；通用波形用 `signal_figure.py` | 在同一采样沿核 valid、ready 和载荷，指出哪次接受、哪次保持，沿后哪一项还在队列中。 |
+| 接口握手示意图 | [通用握手波形](signals.md)用 `signal_figure.py`，单时钟 [FIFO 满边界](../examples/fifo-boundary.json)用 `fifo_boundary.py` | 在同一采样沿核 valid、ready 和载荷，指出哪次接受、哪次保持，沿后哪一项还在队列中。 |
 
 ## 说明用的结构图
 

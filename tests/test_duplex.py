@@ -117,6 +117,52 @@ class DuplexTests(unittest.TestCase):
                     self.assertTrue(inspect(changed)[0]["edges"][0]["extra_arrows"])
                     self.assertTrue(compare(inspect(changed),model))
 
+    def test_transformed_svg_geometry_does_not_certify_unmoved_pins(self):
+        model = fixture()
+        path = self.work / "bus.svg"
+        write_svg(model, model["views"], path)
+        original = path.read_bytes()
+        for tag in ("g", "polyline", "polygon", "ancestor"):
+            with self.subTest(tag=tag):
+                root = ET.fromstring(original)
+                edge = root.find(f".//{S}g[@data-edge='bus']")
+                if tag == "ancestor":
+                    root.remove(edge)
+                    element = ET.SubElement(root, S+"g")
+                    element.append(edge)
+                else:
+                    element = edge if tag == "g" else edge.find(S+tag)
+                element.set("transform", "translate(80 35)")
+                ET.ElementTree(root).write(path, encoding="utf-8")
+                self.assertTrue(any("transform" in e for e in compare(inspect(path), model)))
+
+    def test_svg_css_and_unmarked_node_transforms_require_verification(self):
+        model = fixture()
+        path = self.work / "bus.svg"
+        write_svg(model, model["views"], path)
+        original = path.read_bytes()
+        for kind in ("translate", "rotate", "scale", "stylesheet", "unmarked-node"):
+            with self.subTest(kind=kind):
+                root = ET.fromstring(original)
+                edge = root.find(f".//{S}g[@data-edge='bus']")
+                if kind == "unmarked-node":
+                    del root.attrib["data-view"]
+                    node = root.find(f".//{S}g[@data-node='controller']")
+                    node.set("transform", "translate(20 30)")
+                elif kind == "stylesheet":
+                    edge.set("class", "moved")
+                    style = ET.SubElement(root, S+"style")
+                    style.text = ".moved { transform: translate(20px, 30px) }"
+                else:
+                    value = {"translate": "20px 30px", "rotate": "10deg", "scale": "1.5"}[kind]
+                    edge.set("style", f"fill: none; {kind}: {value}")
+                ET.ElementTree(root).write(path, encoding="utf-8")
+                self.assertTrue(compare(inspect(path), model))
+        root = ET.fromstring(original)
+        ET.SubElement(root, S+"style").text = "text { fill: navy; text-transform: none }"
+        ET.ElementTree(root).write(path, encoding="utf-8")
+        self.assertEqual(compare(inspect(path), model), [])
+
     def test_straight_and_repeated_waypoints(self):
         model = fixture()
         view = model["views"][0]

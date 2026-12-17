@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 from check_model import check_model
-from inspect_artifact import A, compare, inspect
+from inspect_artifact import A, V, compare, inspect
 from layout_view import layout
 from event_figure import build as event_scene
 
@@ -57,6 +57,44 @@ class WorkflowTests(unittest.TestCase):
                 original = dest.read_bytes()
                 self.run_script("export_diagram.py", ROOT/"examples"/"acquisition.json", dest, success=False)
                 self.assertEqual(dest.read_bytes(), original)
+
+    def test_strict_layout_fails_on_overlap_without_blocking_legacy_check(self):
+        graph = example("board-power.json")
+        path = self.work / "rails.json"
+        path.write_text(json.dumps(graph), encoding="utf-8")
+        self.run_script("check_model.py", path, "--strict-layout")
+        graph["views"][0]["boxes"][-1]["x"] = 650
+        path.write_text(json.dumps(graph), encoding="utf-8")
+        self.run_script("check_model.py", path)
+        self.run_script("check_model.py", path, "--strict-layout", success=False)
+
+    def test_visio_inventory_separates_page_order_ids_and_physical_groups(self):
+        src = self.export("acquisition.json", ".vsdx")
+        dest = self.work / "grouped.vsdx"
+        with ZipFile(src) as source, ZipFile(dest, "w") as output:
+            for item in source.infolist():
+                data = source.read(item)
+                if item.filename == "visio/pages/pages.xml":
+                    root = ET.fromstring(data)
+                    root.find(V+"Page").set("ID", "42")
+                    data = ET.tostring(root)
+                if item.filename == "visio/pages/page1.xml":
+                    root = ET.fromstring(data)
+                    shapes = root.find(V+"Shapes")
+                    child = shapes.find(V+"Shape")
+                    shapes.remove(child)
+                    for sid in ("900", "901"):
+                        group = ET.SubElement(shapes, V+"Shape", ID=sid, Type="Group")
+                        shapes = ET.SubElement(group, V+"Shapes")
+                    shapes.append(child)
+                    data = ET.tostring(root)
+                output.writestr(item, data)
+        pages = inspect(dest)
+        self.assertEqual([(p["order"], p["page_id"]) for p in pages], [(1, "42"), (2, "1")])
+        parents = {n["shape_id"]: n["parent_shape_id"] for n in pages[0]["nodes"]}
+        self.assertIsNone(parents["900"])
+        self.assertEqual(parents["901"], "900")
+        self.assertEqual(parents[child.get("ID")], "901")
 
     def test_pptx_detect_detached_middle_segment(self):
         dest = self.export("acquisition.json",".pptx")

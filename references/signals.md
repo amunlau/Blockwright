@@ -1,6 +1,8 @@
 # 数字时序与协议字段图
 
-解释 FIFO 工作原理时，默认从[结构、槽位与时序同页的工程示例](../examples/fifo-boundary.pptx)起步。在满队列同时接收和送出的那个沿，读者可对照两端握手、占用、指针及被覆盖槽的旧值和新值。[输入激励](../examples/fifo-boundary.json)可修改，`python scripts/fifo_boundary.py examples/fifo-boundary.json fifo-v2.pptx` 会重算每一沿并对比预期出队序列。该示例采用单时钟寄存器阵列和首字直通。研究双时钟设计时，按各自的时钟域和标志同步关系重新建模。
+**单时钟满边界。** [结构、槽位与时序同页的示例](../examples/fifo-boundary.pptx)采用首字直通，满时允许同拍读写，读到旧队首。把[输入激励](../examples/fifo-boundary.json)复制到绘图项目，修改副本后在项目目录运行 `python "<技能目录>/scripts/fifo_boundary.py" fifo-boundary.json fifo-v2.pptx`，逐沿对比预期出队序列。此工具限 2–8 槽、每字 1–8 位、3–16 个沿，首沿复位，焦点沿须为满状态同拍读写。
+
+**异步 FIFO。** 用[嵌套结构](../examples/nested-fifo.json)追载荷和两个方向的指针同步。按各域时钟在 `signal_figure.py` 中分别核对接受沿、同步级和本域标志。对端一次读出何时解除写侧阻塞，要从同步延迟和本域判定推出。其他深度、宽度或读写策略也按实际设计建模，保留原始参数。
 
 下面的 `signal_figure.py` 是通用的波形与位域导出器。基础读时序例用于学习区间及采样语法。完整设计按[主图复杂度标尺](complexity.md)选需要出现的内部量和边界工况。
 

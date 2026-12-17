@@ -27,6 +27,16 @@ class ViewClearanceTests(unittest.TestCase):
         self.boxes[-1]["x"] = 150
         self.assertEqual(model_warnings(self.model), [])
 
+    def test_detached_detail_does_not_excuse_wire_or_box_crossing_its_parent(self):
+        # A separately placed inset can be outside its owner on legacy pages.
+        self.model["nodes"][0]["parent"] = "spare"
+        self.assertEqual(check_model(self.model), [])
+        self.assertEqual(model_warnings(self.model), ["v: route for bus crosses box spare"])
+        self.boxes[-1].update(x=50, y=10, w=100, h=35)
+        self.assertTrue(any("overlap: source, spare" in s for s in model_warnings(self.model)))
+        self.boxes[-1].update(x=155, y=15, w=30, h=30)
+        self.assertEqual(model_warnings(self.model), [])
+
     def test_reversed_placement_reveals_route_hidden_by_its_endpoints(self):
         self.boxes[0].update(x=180, y=20)
         self.boxes[1].update(x=20, y=20)
@@ -62,6 +72,15 @@ class ViewClearanceTests(unittest.TestCase):
             self.assertFalse(crosses_shape((0, 5), (5, 5), box, shape))
             self.assertTrue(crosses_shape((0, 5), (50, 5), box, shape))
             self.assertFalse(crosses_shape((0, 0), (100, 0), box, shape))
+
+    def test_fractional_midpoint_on_a_symbol_is_not_a_crossing(self):
+        self.boxes[0].update(x=30.2, w=120.1)
+        self.boxes[2]["x"] = 10
+        for symbol in ("decision", "state"):
+            with self.subTest(symbol=symbol):
+                self.model["nodes"][0]["symbol"] = symbol
+                self.assertEqual(model_warnings(self.model), [])
+                self.assertTrue(crosses_shape((150.29, 30), (170, 30), self.boxes[0], symbol))
 
     def test_child_overlaps_unrelated_block_but_not_its_own_enclosure(self):
         self.model["views"][0]["links"] = []

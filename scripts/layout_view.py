@@ -1,6 +1,7 @@
 """Add a layered, orthogonal layout to one view and write a new model."""
 
 import argparse
+from bisect import bisect_left, bisect_right
 from collections import defaultdict, deque
 from copy import deepcopy
 from functools import lru_cache
@@ -358,6 +359,15 @@ class Router:
                 neighbors.append((dest, bool(di), abs(dest[0]-x) + abs(dest[1]-y)))
         return neighbors
 
+    def reserve(self, a, b):
+        # A line is two units wide. Penalize parallel runs with less than
+        # four units of clear space, but prefer them to sharing a centerline.
+        vertical = a[0] == b[0]
+        tracks, center = (self.x, a[0]) if vertical else (self.y, a[1])
+        for track in tracks[bisect_right(tracks, center-6):bisect_left(tracks, center+6)]:
+            span = ((track, a[1]), (track, b[1])) if vertical else ((a[0], track), (b[0], track))
+            self.used[tuple(sorted(span))] += 1 if track == center else .25
+
     def find(self, start, end):
         first = (start, -1)
         best, prev = {first: 0}, {}
@@ -374,7 +384,7 @@ class Router:
                     path.append(state[0])
                 path.reverse()
                 for a, b in zip(path, path[1:]):
-                    self.used[tuple(sorted((a,b)))] += 1
+                    self.reserve(a, b)
                 return path
             for dest, axis, distance in self.neighbors(point):
                 occupied = self.used.get(tuple(sorted((point, dest))), 0)
@@ -392,6 +402,15 @@ class Router:
 def route(view, boxes, links, edges, returns, nodes, tracks, *, nesting=None):
     sides = defaultdict(list)
     for key, link in links.items():
+        start, end = endpoints(edges[key])
+        if (start == end and "points" not in link
+                and nodes[start].get("symbol") in ("state", "decision")):
+            # These symbols have only one attachment per side. Use adjacent
+            # midpoints for a loop, keeping any side the author already chose.
+            def adjacent(side):
+                return "top" if side in ("left", "right") else "right"
+            link.setdefault("fromSide", adjacent(link.get("toSide", "right")))
+            link.setdefault("toSide", adjacent(link["fromSide"]))
         for node, prefix, side in endpoint_sides(edges[key], link, key in returns):
             link.setdefault(prefix+"Side", side)
             sides[(node, side)].append((link, prefix))
@@ -537,11 +556,16 @@ def visible_ancestors(boxes, nodes):
     return result
 
 
-def place_nested(view, boxes, links, edges, nodes, ancestors, extra_room):
-    """Lay out siblings at each level using edges projected to that level."""
+def visible_children(ancestors):
     children = defaultdict(list)
     for name, chain in ancestors.items():
         children[chain[0] if chain else None].append(name)
+    return children
+
+
+def place_nested(view, boxes, links, edges, nodes, ancestors, extra_room, stack_groups=False):
+    """Lay out siblings at each level using edges projected to that level."""
+    children = visible_children(ancestors)
     buckets = defaultdict(dict)
     margins = defaultdict(lambda: dict.fromkeys(VECTOR, 0))
     for key in links:
@@ -583,6 +607,18 @@ def place_nested(view, boxes, links, edges, nodes, ancestors, extra_room):
         peers = {n: boxes[n] for n in children[owner]}
         projected = buckets[owner]
         ranks, returns = layers(peers, projected.values(), nodes)
+        if stack_groups and len(ranks) > 2:
+            # Cross-links can serialize parallel subsystems into a very wide row.
+            # Keep the original order within the two proposed columns.
+            order = [name for rank in ranks for name in rank]
+            groups = [name for name in order if name in children]
+            leaves = [name for name in order if name not in children]
+            if len(groups) >= 2 and leaves:
+                ranks = [leaves, groups]
+                for key, edge in projected.items():
+                    start, end = endpoints(edge)
+                    if start in children or end not in children:
+                        returns.add(key)
         local = {}
         place(local, nodes, peers, ranks, {k: {} for k in projected}, projected, returns, {}, extra_room)
         if owner is not None:
@@ -605,7 +641,12 @@ def place_nested(view, boxes, links, edges, nodes, ancestors, extra_room):
             boxes[name]["y"] += parent["y"]
 
 
-def layout_nested(model, view, boxes, links, edges, nodes, ancestors, extra_room):
+def has_fixed_routing(links):
+    return any(link.get("points", []) != [] or "labelX" in link or "labelY" in link
+               for link in links.values())
+
+
+def layout_nested(model, view, boxes, links, edges, nodes, ancestors, extra_room, stack_groups=False):
     positioned = [b for b in boxes.values() if "x" in b or "y" in b]
     if positioned:
         if not all(all(number(b.get(k)) for k in ("x","y","w","h")) for b in boxes.values()):
@@ -613,12 +654,12 @@ def layout_nested(model, view, boxes, links, edges, nodes, ancestors, extra_room
         view.setdefault("width", max(b["x"]+b["w"] for b in positioned)+28)
         view.setdefault("height", max(b["y"]+b["h"] for b in positioned)+28)
     else:
-        if any(any(k in link for k in ("points", "labelX", "labelY")) for link in links.values()):
+        if has_fixed_routing(links):
             raise ValueError(f"{view['id']}: absolute waypoints and labels require positioned boxes in a nested view")
         for name, box in boxes.items():
             if any(k in box and not (number(box[k]) and box[k] > 0) for k in ("w", "h")):
                 raise ValueError(f"{name}: invalid box size")
-        place_nested(view, boxes, links, edges, nodes, ancestors, extra_room)
+        place_nested(view, boxes, links, edges, nodes, ancestors, extra_room, stack_groups)
     partial = {**model, "views":[view]}
     issues = check_model(partial, require_routes=False)
     if issues:
@@ -640,6 +681,11 @@ def layout_nested(model, view, boxes, links, edges, nodes, ancestors, extra_room
                                            for box in obstacles):
                 link["points"] = [list(p) for p in path[1:-1]]
     returns = {k for k in links if edges[k]["kind"].lower() in ("feedback","backpressure")}
+    if extra_room:
+        # A control wire or self-loop can close a cycle even without a feedback
+        # tag. If its caption did not fit, retry it on the return side.
+        _, cycles = layers(boxes, (edges[k] for k in links), nodes)
+        returns.update(cycles.intersection(extra_room))
     route(view, boxes, links, edges, returns, nodes, {}, nesting=bounds)
     blocked = position_labels(view, boxes, links, edges, nesting=bounds)
     if not blocked:
@@ -647,6 +693,56 @@ def layout_nested(model, view, boxes, links, edges, nodes, ancestors, extra_room
         if issues:
             raise ValueError("\n".join(issues))
     return blocked
+
+
+def nested_candidate(model, view, edges, nodes, ancestors, *, stack_groups=False):
+    extra_room = {}
+    for allowance in (24, 60, None):
+        page = deepcopy(view)
+        boxes = {b["node"]: b for b in page["boxes"]}
+        links = {link["edge"]: link for link in page["links"]}
+        blocked = layout_nested(model, page, boxes, links, edges, nodes, ancestors, extra_room, stack_groups)
+        if not blocked:
+            return page
+        if allowance is None or any("x" in b for b in view["boxes"]):
+            break
+        extra_room.update(dict.fromkeys(blocked, allowance))
+    raise ValueError(f"{view['id']}: no clear caption site for {', '.join(blocked)}; adjust local positions and route in a copy")
+
+
+def nested_page(model, view, edges, nodes, ancestors):
+    if any("x" in b or "y" in b for b in view["boxes"]):
+        return nested_candidate(model, view, edges, nodes, ancestors)
+    # Only siblings containing two groups and a leaf can be rearranged.
+    children = visible_children(ancestors)
+    if not any(2 <= sum(n in children for n in peers) < len(peers) for peers in children.values()):
+        return nested_candidate(model, view, edges, nodes, ancestors)
+    try:
+        page = nested_candidate(model, view, edges, nodes, ancestors)
+    except ValueError as first_error:
+        # A fixed canvas can be wide enough for stacked groups but not a row.
+        # Both attempts honor the original dimensions and routing constraints.
+        try:
+            return nested_candidate(model, view, edges, nodes, ancestors, stack_groups=True)
+        except ValueError:
+            raise first_error from None
+    if "width" in view or "height" in view or page["width"] <= 2 * page["height"]:
+        return page
+    try:
+        alternative = nested_candidate(model, view, edges, nodes, ancestors, stack_groups=True)
+    except ValueError:
+        # The original layout already passed all routing and caption checks.
+        return page
+
+    def wire_length(candidate):
+        return sum(math.dist(a, b) for _, _, _, _, path, _ in exported_routes(candidate, model)
+                   for a, b in zip(path, path[1:]))
+
+    if (max(alternative["width"], alternative["height"]) < page["width"]
+            and alternative["width"] * alternative["height"] <= page["width"] * page["height"]
+            and wire_length(alternative) <= wire_length(page)):
+        return alternative
+    return page
 
 
 def layout(model, view_id, selection=None):
@@ -679,31 +775,38 @@ def layout(model, view_id, selection=None):
     # In a fully authored page, two specified sides and no waypoints denote
     # the exporter's native direct/elbow route. Recomputing it would change
     # the path under the user's hand-positioned caption (including inside frames).
-    if ("width" in view and "height" in view
-            and all(all(field in box for field in ("x", "y", "w", "h")) for box in boxes.values())
-            and all("labelX" in link and "labelY" in link
-                    and ("points" in link or ("fromSide" in link and "toSide" in link))
-                    for link in links.values())):
+    fixed_page = ("width" in view and "height" in view
+                  and all(all(field in box for field in ("x", "y", "w", "h")) for box in boxes.values()))
+    if fixed_page and all(
+        "labelX" in link and "labelY" in link
+        and ("points" in link or ("fromSide" in link and "toSide" in link))
+        for link in links.values()
+    ):
         errors = check_model({**model, "views": [view]})
         if errors:
             raise ValueError("\n".join(errors))
         return model
-    if view.get("nativeGroups") is True:
-        ancestors = visible_ancestors(boxes, nodes)
-        if any(ancestors.values()):
-            extra_room = {}
-            for allowance in (24, 60, None):
-                page = deepcopy(view)
-                boxes = {b["node"]: b for b in page["boxes"]}
-                links = {l["edge"]: l for l in page["links"]}
-                blocked = layout_nested(model, page, boxes, links, edges, nodes, ancestors, extra_room)
-                if not blocked:
-                    views[views.index(view)] = page
-                    return model
-                if allowance is None or any("x" in b for b in view["boxes"]):
-                    break
-                extra_room.update(dict.fromkeys(blocked, allowance))
-            raise ValueError(f"{view_id}: no clear caption site for {', '.join(blocked)}; adjust local positions and route in a copy")
+    # Only infer grouping for blank drafts. Older drawings may deliberately
+    # put a magnified detail outside its parent, or lock individual waypoints.
+    ancestors = visible_ancestors(boxes, nodes)
+    has_hierarchy = any(ancestors.values())
+    positioned = any("x" in box or "y" in box for box in boxes.values())
+    if not positioned and not has_fixed_routing(links):
+        # An empty bend list on a blank draft must not lock the default pins
+        # or suppress routing. On authored pages it can mean a direct wire.
+        for link in links.values():
+            link.pop("points", None)
+        if has_hierarchy:
+            view.setdefault("nativeGroups", True)
+    if has_hierarchy and view.get("nativeGroups") is True:
+        views[views.index(view)] = nested_page(model, view, edges, nodes, ancestors)
+        return model
+    if fixed_page:
+        # Some pages mix finished feedback paths with unlabeled data paths.
+        # Keep the native elbow under each authored caption when filling gaps.
+        for link in links.values():
+            if all(field in link for field in ("fromSide", "toSide", "labelX", "labelY")):
+                link.setdefault("points", [])
     ranks, returns = layers(boxes, [edges[k] for k in links], nodes)
     extra_room = {}
     # Retry from the draft to preserve the author's coordinates and any other pages.

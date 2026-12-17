@@ -1,4 +1,4 @@
 interface:
   display_name: "Blockwright"
-  short_description: "绘制五类二十种可编辑工程彩图，重点展开 FPGA 的多层架构、内部逻辑与数据通路"
-  default_prompt: "使用 $blockwright 绘制紧凑的可编辑工程彩图，按真实归属展开内部结构，用合适的虚实边框与深浅色区分父子，让读者能沿跨框信号追到作用点。"
+  short_description: "设计、还原与核查 FPGA、SoC、板级、AI 和通用系统工程图，讲解嵌套架构、逻辑与时序"
+  default_prompt: "使用 $blockwright 根据我的需求或现有材料绘制紧凑的可编辑工程彩图，按真实归属展开关键单元，核对跨框信号并讲解工作原理。"

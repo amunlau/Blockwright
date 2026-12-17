@@ -101,6 +101,23 @@ class CompactLayoutTests(unittest.TestCase):
                 with self.subTest(file=filename, page=view["id"]):
                     self.assertEqual(layout(graph, view["id"]), graph)
 
+    def test_partial_caption_layout_preserves_authored_pipeline_feedback(self):
+        source = ROOT / "examples" / "logic-functions-pipeline.json"
+        graph = json.loads(source.read_text(encoding="utf-8"))
+        original = graph["views"][1]
+        result = layout(graph, "pipeline")
+        view = result["views"][1]
+        self.assertEqual(view["boxes"], original["boxes"])
+        self.assertEqual(result["views"][0], graph["views"][0])
+        before = {e["id"]: (path, pos) for e, _, _, _, path, pos in exported_routes(original, graph)}
+        after = {e["id"]: (path, pos) for e, _, _, _, path, pos in exported_routes(view, result)}
+        for link in original["links"]:
+            if "labelX" in link:
+                self.assertEqual(before[link["edge"]], after[link["edge"]])
+        self.assertTrue(all("labelX" in link for link in view["links"]))
+        self.assertEqual(check_model(result) + model_warnings(result), [])
+        self.assertEqual(layout(result, "pipeline"), result)
+
     def test_three_way_fanout_leaves_room_for_the_middle_wire_caption(self):
         graph = small_graph()
         graph["views"] = [{"id": "main", "boxes": [{"node": n} for n in ("dma", "issue", "bank0", "bank1")]}]

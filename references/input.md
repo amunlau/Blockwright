@@ -5,6 +5,7 @@
 | 起点 | 具体读法 | 影响出图的核对 |
 |---|---|---|
 | 需求、一段文字、会议记录 | 抄出动作、动作的发起者和成立条件。把“支持并行”落实到实例数量、分发和汇聚方式；数量未定时可以设计参数 N。 | 区分需求给定的上限、你选择的实现值和运行时测量值。 |
+| 评审录音、仿真录屏、白板讲解 | 宿主支持时定位到原片时间段，把口述要求、屏幕显示和推断分开记录。先看切换前后，再放大关键帧核对箭头、实例名和游标。 | 录屏时间和电路仿真时间分别注明。帧间未显示的跳变回查波形文件、日志或 RTL。只有口述时，保留有歧义的极性、下标和单位，明确哪些是拟议改动。 |
 | Word、PPT、PDF、图片 | 读取标题、表格、正文、图例和可编辑对象；扫描 PDF 再做 OCR。顺着原图逐线追两个端点，检查跨页符号、桥线和节点圆点。 | 把 OCR 易混的低有效后缀、0/O、端口下标、位宽区间与原页放大图核对。文字提取常丢失箭头方向。 |
 | PowerPoint、Visio、draw.io、SVG | 用 `inspect_artifact.py 原图` 盘点可识别的原生对象与连接。普通 SVG 可能只有路径与文字，回读器只识别带相应 Blockwright 标记的节点与边。遇到空清单、复杂母版或手工绘制的连线，回到源文件和渲染图逐层检查。 | 核对原生端点、线端箭头及可见标签。未绑定的线即使贴在图形边上，也须用设计资料或图面读回确认其含义。 |
 | RTL、BD、网表、接口表 | 确定 top、参数配置与条件编译；分别记录模块定义、实例和接口。按端口映射核对相连双方，参数化 generate 优先查 elaboration 结果。 | `LANES=4` 的特定构建与可配置的 `LANES` 在论文中的表达不同。只有模板时可以画 N 路及共享资源。 |
@@ -28,7 +29,9 @@ python scripts/inspect_artifact.py drawing.vsdx
 ./scripts/Read-VisioPages.ps1 -Source drawing.vsdx -OutputDirectory work/visio-pages
 ```
 
-这个命令需要本机安装桌面 Visio。只读、隐藏、禁用宏和拒绝自动刷新等选项由 Visio 的打开标志控制。[Microsoft Visio 打开参数](https://learn.microsoft.com/en-us/office/vba/api/visio.visopensaveargs)
+第一条只用 Python 标准库。`order` 是从 1 开始的文件页序，`page_id` 是原始页 ID，两者分别对照 `pages.json` 的 `order` 和 `id`。在同一页内沿 `shape_id` 和 `parent_shape_id` 追溯实际组合。没有父组的图元也可能通过虚框、底色或空间包围表达归属，须对照画面。各页的原始 ID 以字符串读出，跨页记录同时保留页 ID 和形状 ID。
+
+第二条使用桌面 Visio 渲染。环境缺少 Visio 时可对照同版逐页 PDF 或图片，按页记下看过的画面和仅完成结构读取的范围。只读、隐藏、禁用宏和拒绝自动刷新等选项由 Visio 的打开标志控制。[Microsoft Visio 打开参数](https://learn.microsoft.com/en-us/office/vba/api/visio.visopensaveargs)
 
 ## 联网扩充怎样落到图上
 

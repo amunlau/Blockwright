@@ -2,6 +2,24 @@
 
 以下开发记录基于 Windows、Python 3.14、桌面版 PowerPoint 和 Visio。随包示例中的位宽、实例数、调度策略和测试向量属于各自的教学设计。[随包示例的读图方法](example-atlas.md)
 
+## 技能入口与嵌套自动布局复核（2026 年 12 月 17 日）
+
+依据 [GPT‑6.3 Astra 提示指南](https://developers.openai.com/api/docs/guides/latest-model#prompting-best-practices)保留工程图特有约束，精简重复说明，并用同一输入比较成品。依照 [Codex 项目指令](https://learn.chatgpt.com/docs/agent-configuration/agents-md)和[技能编写指南](https://learn.chatgpt.com/docs/build-skills)，仓库维护要求放在 [AGENTS.md](../AGENTS.md)，绘图任务从 [SKILL.md](../SKILL.md) 按图种查阅。检查的是本地工作流和成品，未对模型版本做性能比较。
+
+**自动布局对照。** 从[异步 FIFO](../examples/nested-fifo.json)移除 `views`，保留 18 个节点和 21 条连接。旧版取 `0ac8f52`。每个子节点按直接父框的实际边界核对，线长按导出折线路径逐段求和，单位为模型坐标。手排定稿未参与计算。
+
+| 自动布局方式 | 未落在直接父框内的子节点 | 画布 | 连线总长 |
+|---|---:|---:|---:|
+| 旧版默认 | 17 / 17 | 3194 × 888 | 24,324 |
+| 旧版显式开启嵌套 | 0 / 17 | 3630 × 506 | 19,706 |
+| 新版默认 | 0 / 17 | 1737 × 908 | 12,973 |
+
+- **入口与证据。** 对照两项任务。只给不可暂停采集源和 DDR 时，方案明确拟定的溢出处理及容量假设。只按 RTL 还原且缺少 FIFO 实现时，图止于已知接口。恢复检查点后能识别已修改的输入和待复核的成品。
+- **成品。** 自动排版稿导出 PPTX、VSDX、draw.io 和 SVG，四份文件按模型回读均无差异。桌面 PowerPoint 渲染验证了整页为一个顶层组。另用随包手排稿重新生成 PPTX，43 个包内部件逐一相同。用副本在文件中移动顶层、修改内层标签后，重读仍保留 36 段线的端点绑定。
+- **范围。** 本地 SpaceWire 原稿按页序回读 70 页、4527 个图元，4368 个有直接父组，未发现悬空父组 ID。本项只核对文件结构。另检验六视图示例、互连单页导出及七种专用脚本的示例输入。
+- **回归。** 全套测试由 123 项增至 138 项，全部通过。新增[自动嵌套、空折点、固定画布和反馈环路](../tests/test_nested_layout.py)、[手排反馈线保护](../tests/test_compact_layout.py)、[局部放大与小数坐标净距](../tests/test_view_clearance.py)、[严格布局与 Visio 组合](../tests/test_workflow.py)、[draw.io 分组丢失](../tests/test_drawio_groups.py)及 [SVG 属性和 CSS 变换](../tests/test_duplex.py)等检查。
+- **提交前批量验证。** 8 份随包通用模型加上六视图架构、自动排版阵列、自由画布和固定画布的 FIFO、局部补排的流水线，共 13 组输入。PPTX、VSDX 和 draw.io 各 13 份，逐页 SVG 28 份，合计 67 份文件、112 页，全部按模型回读无差异。另用七种专用脚本校验 11 个输入，各导出 PPTX、VSDX、SVG，33 份通过文件结构检查。批量检查未在桌面编辑器中逐页渲染。
+
 ## v1.1.0 提交前复核（2026 年 12 月 7 日）
 
 | 实测项目 | 结果 |

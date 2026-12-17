@@ -140,8 +140,9 @@ def ppt_slides(archive):
 def visio_pages(archive):
     part = "visio/pages/pages.xml"
     rels = related(archive, part)
-    for pg in ET.fromstring(archive.read(part)).findall(V+"Page"):
+    for order, pg in enumerate(ET.fromstring(archive.read(part)).findall(V+"Page"), 1):
         result = page(pg.get("Name",""))
+        result.update(page_id=pg.get("ID"), order=order)
         link = pg.find(V+"Rel")
         contents = ET.fromstring(archive.read(rels[link.get(R+"id")]))
         bindings, indices = {}, {}
@@ -150,6 +151,9 @@ def visio_pages(archive):
             bindings[endpoint] = conn.get("ToSheet")
             value = conn.get("ToCell","").removeprefix("Connections.X")
             indices[endpoint] = str(int(value)-1) if value.isdecimal() else None
+        # Use the native Shapes tree. Overlapping frames do not imply a group.
+        parent_ids = {child: group.get("ID") for group in contents.iter(V+"Shape")
+                      for child in group.findall(f"{V}Shapes/{V}Shape")}
         lookup, pending = {}, []
         for shape in contents.iter(V+"Shape"):
             sid = shape.get("ID")
@@ -157,7 +161,8 @@ def visio_pages(archive):
                       for c in row.findall(f"{V}Cell[@N='Value']")}
             key = fields.get("BlockwrightId", "#"+sid)
             txt = shape.find(V+"Text")
-            record = {"id": key, "label": "".join(txt.itertext()) if txt is not None else ""}
+            record = {"id": key, "label": "".join(txt.itertext()) if txt is not None else "",
+                      "shape_id": sid, "parent_shape_id": parent_ids.get(shape)}
             if "BlockwrightSource" in fields or (sid, "BeginX") in bindings or shape.find(f"{V}Cell[@N='BeginX']") is not None:
                 end = shape.find(f"{V}Cell[@N='EndArrow']")
                 begin = shape.find(f"{V}Cell[@N='BeginArrow']")
@@ -272,6 +277,18 @@ def svg_arrowheads(group, coordinates):
 
 def svg_page(root):
     result = page(root.findtext(S+"title",""))
+    # Coordinates below are in the writer's viewBox. An editor can move the
+    # visible geometry without changing its points or Blockwright metadata.
+    transformed = set()
+    css_motion = re.compile(r"(?:^|[;{])\s*(?:transform|translate|scale|rotate)\s*:", re.I)
+    for element in root.iter():
+        if element.tag == S+"style" and css_motion.search("".join(element.itertext())):
+            # The inventory does not implement selector matching or CSS cascade.
+            result["svg_stylesheet_transform"] = True
+        if element.get("transform") or css_motion.search(element.get("style", "")):
+            transformed.add(element)
+        if element in transformed:
+            transformed.update(element)
     labels = {g.get("data-edge-label"):"\n".join(t.text or "" for t in g.iter(S+"tspan"))
               for g in root.iter(S+"g") if g.get("data-edge-label")}
     for g in root.iter(S+"g"):
@@ -279,15 +296,19 @@ def svg_page(root):
             rect = g.find(S+"rect")
             node = {"id":g.get("data-node"),"label":"\n".join(t.text or "" for t in g.iter(S+"tspan")),
                     "frameLine":svg_frame_line(rect) if rect is not None else None}
-            if root.get("data-view") is not None:
-                node["svg_box"] = svg_box(g)
+            # Gate schematics use data-type and their own local coordinates.
+            # Stripping data-view must not disable geometry checks on a graph.
+            if root.get("data-view") is not None or g.get("data-type") is None:
+                node["svg_box"] = svg_box(g, transformed)
             result["nodes"].append(node)
         if g.get("data-edge"):
             src, dst = g.get("data-source",""), g.get("data-target","")
             key = g.get("data-edge")
             line = g.find(S+"polyline")
             coords = line.get("points","").split() if line is not None else []
+            geometry = [line, *g.findall(S+"polygon")]
             result["edges"].append({"id":key,"label":labels.get(key,""),"source":src.rpartition(".")[0],
+                                    "svg_transformed":any(el in transformed for el in geometry),
                                     "target":dst.rpartition(".")[0],"source_port":src,"target_port":dst,
                                     "source_xy":coords[0].split(",") if coords else [],
                                     "target_xy":coords[-1].split(",") if coords else [],
@@ -297,10 +318,10 @@ def svg_page(root):
     return result
 
 
-def svg_box(group):
+def svg_box(group, transformed):
     """Read the painted outline of a Blockwright node in model coordinates."""
     shape = next((el for el in group if el.tag in (S+"rect", S+"ellipse", S+"polygon")), None)
-    if shape is None or shape.get("transform") or group.get("transform"):
+    if shape is None or shape in transformed:
         return []
     try:
         if shape.tag == S+"rect":
@@ -408,11 +429,13 @@ def compare(pages, model, view_id=None):
     nodes = {n["id"]:n for n in model["nodes"]}
     edges = {e["id"]:e for e in model["edges"]}
     for view, pg in zip(views, pages):
+        if pg.get("svg_stylesheet_transform"):
+            errors.append(f"{view['id']}: cannot verify SVG geometry with stylesheet transforms")
         expected_frames = visible_frame_lines(view, nodes)
         expected_sites = {}
         node_sites = {}
         boxes = {b["node"]:b for b in view["boxes"]}
-        if pg.get("grouped_layout"):
+        if "grouped_layout" in pg and (pg["grouped_layout"] or view.get("nativeGroups")):
             errors.extend(check_drawio_layout(pg, view, model, nodes, boxes))
         if view.get("nativeGroups") and "ppt_owners" in pg:
             from export_diagram import pptx_membership, route
@@ -454,6 +477,8 @@ def compare(pages, model, view_id=None):
                     if not near_coordinates(r["svg_box"], [box[k] for k in ("x","y","w","h")], tolerance):
                         errors.append(f"{view['id']}/{r['id']}: SVG box geometry differs or cannot be verified")
                 if kind=="edges":
+                    if r.get("svg_transformed"):
+                        errors.append(f"{view['id']}/{r['id']}: cannot verify transformed SVG connector geometry")
                     both = original.get("direction") == "both"
                     valid_arrows = (r.get("arrow_at_source") is True and r.get("arrow_at_target") is True
                                     and not r.get("extra_arrows")) if both else r.get("arrow_at_target_only") is True

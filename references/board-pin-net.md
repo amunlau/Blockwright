@@ -11,7 +11,7 @@
 
 ## 数据与出图
 
-可运行的 [SPI 接口模型](../examples/board-spi.pin-net.json) 和 [彩图](../examples/board-spi.svg) 展示 FPGA、Flash、探测连接器与片选上拉，图中标有电源、地和一个明确不接的针脚。从技能根目录运行：
+可运行的 [SPI 接口模型](../examples/board-spi.pin-net.json) 和 [彩图](../examples/board-spi.svg) 展示 FPGA、Flash、探测连接器与片选上拉，图中标有电源、地和一个明确不接的针脚。在绘图项目中运行，将 `scripts/` 和 `examples/` 换成技能目录下的实际路径。
 
 ```powershell
 python -B scripts/board_pin_net.py examples/board-spi.pin-net.json

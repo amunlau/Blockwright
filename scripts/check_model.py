@@ -314,15 +314,19 @@ def crosses_shape(a, b, box, symbol):
         (2 * (px - box["x"]) / box["w"] - 1, 2 * (py - box["y"]) / box["h"] - 1)
         for px, py in (a, b)
     ]
+    # A fractional pin coordinate can normalize to 0.9999999999999998.
+    # Leave only a rounding tolerance at the open boundary, in unit space.
+    limit = 1 - 1e-12
     if symbol == "decision":
-        return crosses_box((x + y, x - y), (u + v, u - v), dict(x=-1, y=-1, w=2, h=2))
+        return crosses_box((x + y, x - y), (u + v, u - v),
+                           dict(x=-limit, y=-limit, w=2*limit, h=2*limit))
     dx, dy = u - x, v - y
     length = math.hypot(dx, dy)
     if not length:
-        return math.hypot(x, y) < 1
+        return math.hypot(x, y) < limit
     dx, dy = dx / length, dy / length
     nearest = min(length, max(0, -(x * dx + y * dy)))
-    return math.hypot(x + nearest * dx, y + nearest * dy) < 1
+    return math.hypot(x + nearest * dx, y + nearest * dy) < limit
 
 
 def model_warnings(model):
@@ -330,18 +334,14 @@ def model_warnings(model):
     if check_model(model):
         return []
     parents = {n["id"]: n.get("parent") for n in model["nodes"]}
-    ancestors = {}
-    for node in parents:
-        lineage = set()
-        parent = parents[node]
-        while parent is not None:
-            lineage.add(parent)
-            parent = parents[parent]
-        ancestors[node] = lineage
     nodes = {n["id"]: n for n in model["nodes"]}
     warnings = []
     for view in model["views"]:
         boxes = view["boxes"]
+        # A detached detail can have a logical parent elsewhere on the page.
+        # Only enclosures on this view may overlap the child or its wires.
+        chains = drawio_ancestors({b["node"]: b for b in boxes}, nodes)
+        ancestors = {name: set(chain) for name, chain in chains.items()}
         frames, _ = box_layers(view, nodes)
         containers = {b["node"] for b in frames}
         for i, a in enumerate(boxes):
@@ -368,6 +368,8 @@ def model_warnings(model):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model", type=Path)
+    parser.add_argument("--strict-layout", action="store_true",
+                        help="fail on unintended box overlaps or routes crossing shapes")
     args = parser.parse_args()
     try:
         model = json.loads(args.model.read_text(encoding="utf-8-sig"))
@@ -379,8 +381,11 @@ def main():
         print(f"ERROR: {error}", file=sys.stderr)
     if errors:
         return 1
-    for warning in model_warnings(model):
+    warnings = model_warnings(model)
+    for warning in warnings:
         print(f"WARNING: {warning}", file=sys.stderr)
+    if args.strict_layout and warnings:
+        return 1
     print(f"OK: {len(model['nodes'])} nodes, {len(model['edges'])} edges, {len(model['views'])} views")
     return 0
 
